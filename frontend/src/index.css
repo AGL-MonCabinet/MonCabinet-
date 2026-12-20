@@ -1,0 +1,315 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.custom-btn {
+  width: 130px;
+  height: 40px;
+  color: #fff;
+  border-radius: 5px;
+  padding: 10px 25px;
+  font-family: 'Lato', sans-serif;
+  font-weight: 500;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 2px 2px 2px 0 rgba(255, 255, 255, 0.5),
+    7px 7px 20px 0 rgba(0, 0, 0, 0.1),
+    4px 4px 5px 0 rgba(0, 0, 0, 0.1);
+  outline: none;
+}
+
+.btn-1 {
+  width: auto;
+  min-width: 130px;
+  background: linear-gradient(0deg, #156265 0%, #1B787B 100%);
+  border: none;
+}
+
+.btn-1::before {
+  height: 0;
+  width: 2px;
+}
+
+.btn-1:hover {
+  box-shadow:
+    4px 4px 6px 0 rgba(255, 255, 255, 0.5),
+    -4px -4px 6px 0 rgba(116, 125, 136, 0.5),
+    inset -4px -4px 6px 0 rgba(255, 255, 255, 0.2),
+    inset 4px 4px 6px 0 rgba(0, 0, 0, 0.4);
+}
+
+.establishment-map {
+  height: 510px;
+  width: 100%;
+  z-index: 0;
+  background: #e7f1f1;
+  font-family: inherit;
+}
+
+html.dark .establishment-map {
+  background: #0d1614;
+}
+
+.moncabinet-map--emerald .leaflet-tile-pane {
+  filter: sepia(14%) hue-rotate(128deg) saturate(135%) brightness(1.01) contrast(0.97);
+}
+
+.moncabinet-map--voyager .leaflet-tile-pane {
+  filter: saturate(0.84) hue-rotate(-6deg) contrast(1.03) brightness(1.01);
+}
+
+.moncabinet-map--dark .leaflet-tile-pane {
+  filter: hue-rotate(125deg) saturate(135%) brightness(0.95) contrast(1.06);
+}
+
+.establishment-map-marker-wrapper {
+  background: transparent;
+  border: 0;
+}
+
+.establishment-map-marker {
+  position: relative;
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: #1b787b;
+  box-shadow: 0 4px 12px rgb(16 38 74 / 28%);
+  transform: rotate(-45deg);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.establishment-map-marker span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.establishment-map-marker--cabinet {
+  background: #006c4a;
+}
+
+.establishment-map-marker--labo {
+  background: #334e68;
+}
+
+.establishment-map-marker--centre {
+  background: #10264a;
+}
+
+.establishment-map-marker--selected {
+  background: #10264a;
+  transform: rotate(-45deg) scale(1.22);
+  box-shadow: 0 0 0 6px rgb(27 120 123 / 28%), 0 8px 18px rgb(16 38 74 / 38%);
+}
+
+/* Clusters & Popups personnalisés MonCabinet */
+.moncabinet-map-shell .marker-cluster-small,
+.moncabinet-map-shell .marker-cluster-medium,
+.moncabinet-map-shell .marker-cluster-large {
+  background-color: rgb(27 120 123 / 24%);
+}
+
+.moncabinet-map-shell .marker-cluster-small div,
+.moncabinet-map-shell .marker-cluster-medium div,
+.moncabinet-map-shell .marker-cluster-large div {
+  background-color: #1b787b;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgb(16 38 74 / 25%);
+}
+
+.moncabinet-map-shell .leaflet-popup-content-wrapper {
+  border-radius: 16px;
+  box-shadow: 0 18px 36px -16px rgb(16 38 74 / 35%);
+  padding: 2px;
+}
+
+html.dark .moncabinet-map-shell .leaflet-popup-content-wrapper,
+html.dark .moncabinet-map-shell .leaflet-popup-tip {
+  background: #131e1b;
+  color: #ecf3f0;
+  border: 1px solid #243630;
+}
+
+.moncabinet-map-shell .leaflet-control-attribution {
+  background: rgb(255 255 255 / 78%);
+  backdrop-filter: blur(6px);
+  font-size: 10px;
+  border-top-left-radius: 8px;
+}
+
+html.dark .moncabinet-map-shell .leaflet-control-attribution {
+  background: rgb(13 20 18 / 82%);
+  color: #a6bdb6;
+}
+
+@media (max-width: 640px) {
+  .establishment-map {
+    height: 360px;
+  }
+}
+
+:root {
+  --color-brand: #1B787B;
+  --color-brand-hover: #156265;
+  --color-brand-soft: #E7F1F1;
+  --color-accent: #5B3FD9;
+  --color-accent-soft: #F2EEFC;
+  --color-bg: #F7F9F8;
+  --color-sidebar: #FFFFFF;
+  --color-card: #FFFFFF;
+  --color-border: #E5EAE7;
+  --color-ink-primary: #17231F;
+  --color-ink-secondary: #374640;
+  --color-ink-muted: #54615C;
+}
+
+.dark {
+  --color-brand: #2F8A8D;
+  --color-brand-hover: #3B9B9E;
+  --color-brand-soft: #1C2626;
+  --color-accent: #8E7AF5;
+  --color-accent-soft: #211B38;
+  --color-bg: #0E0F10;
+  --color-sidebar: #141517;
+  --color-card: #1A1C1E;
+  --color-border: #2A2D31;
+  --color-ink-primary: #F4F4F5;
+  --color-ink-secondary: #D4D4D8;
+  --color-ink-muted: #A1A1AA;
+}
+
+@layer base {
+  html {
+    font-family: 'IBM Plex Sans', 'Instrument Sans', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-ink-primary);
+    font-feature-settings: 'cv02' 0, 'lnum' 1;
+  }
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+}
+
+.font-mono {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Flat, calm button override replacing legacy 3D raised buttons */
+.raised-link-button {
+  position: relative;
+  display: inline-flex;
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+
+.raised-registration-button {
+  border-radius: 0.5rem !important;
+}
+
+.raised-link-button__shadow,
+.raised-link-button__edge {
+  display: none;
+}
+
+.raised-link-button__front {
+  position: relative;
+  transform: none;
+  box-shadow: 0 1px 2px rgba(23, 35, 31, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.raised-link-button:hover .raised-link-button__front {
+  opacity: 0.92;
+}
+
+.raised-link-button:active .raised-link-button__front {
+  transform: scale(0.98);
+}
+
+.raised-link-button:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@keyframes role-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.role-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: role-marquee 38s linear infinite;
+  will-change: transform;
+}
+
+.role-marquee-viewport:hover .role-marquee-track,
+.role-marquee-viewport:focus-within .role-marquee-track,
+.role-marquee-track[data-paused='true'] {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .role-marquee-track {
+    animation: none;
+  }
+
+  .raised-link-button__front {
+    transition: none;
+  }
+
+  [data-scroll-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #17231F !important;
+  }
+}

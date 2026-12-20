@@ -1,0 +1,88 @@
+.status-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--sm-size, 20px) * 0.5);
+  color: inherit;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.status-mark__glyph {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.status-mark__glyph--spinning {
+  animation: status-mark-spin 1100ms linear infinite;
+}
+
+.status-mark__track {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-opacity: 0.18;
+}
+
+.status-mark[data-status='running'] .status-mark__track {
+  fill-opacity: 0;
+  stroke-opacity: 0.2;
+}
+
+.status-mark__ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.status-mark[data-status='running'] .status-mark__ring {
+  opacity: 1;
+}
+
+.status-mark__check,
+.status-mark__cross {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.05;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 180ms ease-out,
+    opacity 0ms linear 180ms;
+}
+
+.status-mark[data-status='done'] .status-mark__check,
+.status-mark[data-status='failed'] .status-mark__cross,
+.status-mark[data-status='cancelled'] .status-mark__cross {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition:
+    stroke-dashoffset 240ms ease-out,
+    opacity 0ms linear 120ms;
+}
+
+.status-mark__label {
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+@keyframes status-mark-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-mark__glyph--spinning {
+    animation: none;
+  }
+
+  .status-mark__check,
+  .status-mark__cross {
+    stroke-dashoffset: 0;
+    transition: opacity 180ms ease;
+  }
+}
