@@ -1,5 +1,7 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Lock, Unlock } from 'lucide-react';
+import { BadgeCheck } from 'lucide-react';
+import { Spinner } from '../../components/ui/shadcn/spinner';
 import { apiFetch } from '../../lib/api';
 import { formatDateFr, formatDateTimeFr, formatFcfa, todayIso } from '../../lib/format';
 import { useAuthStore } from '../../stores/authStore';
@@ -122,9 +124,9 @@ export function CashierClosingPage() {
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-bold">Arrêté du {formatDateFr(date)}</h2>
             {summary.journeeCloturee ? (
-              <Badge tone="success">Verrouillée</Badge>
+              <Badge variant="success"><BadgeCheck data-icon="inline-start" />Verrouillée</Badge>
             ) : (
-              <Badge tone="warning">En cours</Badge>
+              <Badge variant="warning"><Spinner data-icon="inline-start" />En cours</Badge>
             )}
           </div>
 
@@ -217,11 +219,12 @@ export function CashierClosingPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-sm font-bold">{formatDateFr(c.dateCloture)}</span>
-                    <Badge tone={c.verrouillee ? 'success' : 'warning'}>
+                    <Badge variant={c.verrouillee ? 'success' : 'warning'}>
+  {c.verrouillee ? <BadgeCheck data-icon="inline-start" /> : <Spinner data-icon="inline-start" />}
                       {c.verrouillee ? 'Verrouillée' : 'Réouverte'}
                     </Badge>
                   </div>
-                  <p className="mt-1 text-xs text-light-text-secondary">
+                  <p className="mt-1 text-xs text-light-text-secondary dark:text-dark-text-secondary">
                     Total : <strong className="font-mono">{formatFcfa(c.totalGeneralFcfa)}</strong> · Écart :{' '}
                     <strong className="font-mono">{formatFcfa(c.ecartFcfa)}</strong> · Par {c.clotureParNom}
                   </p>
@@ -249,7 +252,7 @@ export function CashierClosingPage() {
 
       <Modal open={Boolean(reopenTarget)} onClose={() => setReopenTarget(null)} title="Réouverture exceptionnelle">
         <form onSubmit={handleReopen} className="space-y-4">
-          <p className="text-xs text-light-text-secondary">
+          <p className="text-xs text-light-text-secondary dark:text-dark-text-secondary">
             Action réservée au Responsable du cabinet et enregistrée dans le journal d'audit.
           </p>
           <Textarea

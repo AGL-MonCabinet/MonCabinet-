@@ -15,9 +15,9 @@ const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
     'bg-brand text-white hover:bg-brand-hover dark:text-dark-on-primary dark:hover:bg-dark-primary shadow-subtle focus-visible:ring-2 focus-visible:ring-brand/40',
   secondary:
-    'bg-accent-soft text-accent hover:opacity-90 border border-brand/15 focus-visible:ring-2 focus-visible:ring-brand/30',
+    'bg-white text-zinc-900 border border-zinc-200 hover:bg-zinc-50 dark:bg-zinc-950 dark:text-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-900 focus-visible:ring-2 focus-visible:ring-[#1B787B]/30',
   tertiary:
-    'bg-surface-card text-ink-primary border border-surface-border hover:bg-surface-bg focus-visible:ring-2 focus-visible:ring-brand/30',
+    'bg-transparent text-zinc-700 border border-transparent hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-[#1B787B]/30',
   danger:
     'bg-error text-white hover:bg-error/90 shadow-subtle focus-visible:ring-2 focus-visible:ring-error/40',
   ghost:

@@ -1,4 +1,4 @@
-﻿import { BookOpen, HelpCircle, LifeBuoy, ShieldCheck } from 'lucide-react';
+import { BookOpen, HelpCircle, LifeBuoy, ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 
 export function AidePage() {
@@ -50,10 +50,10 @@ export function AidePage() {
 
       <div className="card-surface flex items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
-          <LifeBuoy className="h-6 w-6 text-brand-violet" />
+          <LifeBuoy className="h-6 w-6 text-primary" />
           <div>
             <h3 className="font-display text-sm font-bold">Support plateforme MonCabinet Côte d'Ivoire</h3>
-            <p className="text-xs text-light-text-secondary">
+            <p className="text-xs text-light-text-secondary dark:text-dark-text-secondary">
               Assistance technique Abidjan · support@moncabinet.ci · +225 27 22 00 11 22
             </p>
           </div>

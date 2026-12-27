@@ -1,4 +1,6 @@
-﻿import { useEffect, useState } from 'react';
+import { AlertCircle, AlertTriangle, BadgeCheck, Clock as ClockIcon } from 'lucide-react';
+import { Spinner } from '../../components/ui/shadcn/spinner';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, LifeBuoy } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatDateTimeFr } from '../../lib/format';
@@ -84,18 +86,32 @@ export function SuperAdminSupportPage() {
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-brand-violet">{t.reference}</span>
+                    <span className="font-mono text-xs font-medium text-primary">{t.reference}</span>
                     <Badge
-                      tone={
-                        t.priorite === 'URGENTE' ? 'danger' : t.priorite === 'HAUTE' ? 'warning' : 'neutral'
+                      variant={
+                        t.priorite === 'URGENTE' ? 'destructive' : t.priorite === 'HAUTE' ? 'warning' : 'outline'
                       }
                     >
+                      {t.priorite === 'URGENTE' ? (
+                        <AlertCircle data-icon="inline-start" />
+                      ) : t.priorite === 'HAUTE' ? (
+                        <AlertTriangle data-icon="inline-start" />
+                      ) : (
+                        <ClockIcon data-icon="inline-start" />
+                      )}
                       {t.priorite}
                     </Badge>
-                    <Badge tone={t.statut === 'RESOLU' ? 'success' : 'info'}>{t.statut}</Badge>
+                    <Badge variant={t.statut === 'RESOLU' ? 'success' : 'info'}>
+                      {t.statut === 'RESOLU' ? (
+                        <BadgeCheck data-icon="inline-start" />
+                      ) : (
+                        <Spinner data-icon="inline-start" />
+                      )}
+                      {t.statut}
+                    </Badge>
                   </div>
                   <h2 className="mt-2 font-display text-base font-bold">{t.sujet}</h2>
-                  <p className="text-xs text-light-text-secondary">
+                  <p className="text-xs text-light-text-secondary dark:text-dark-text-secondary">
                     {t.etablissementNom} · {t.demandeurEmail ?? 'Contact établissement'} ·{' '}
                     {formatDateTimeFr(t.createdAt)}
                   </p>

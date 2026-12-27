@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { Bookmark as BookmarkIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CreditCard, Download, Plus, Receipt, Search, Trash2, Wallet } from 'lucide-react';
 import { apiFetch, downloadPdf } from '../../lib/api';
@@ -127,7 +128,7 @@ export function FacturationPage() {
           className="flex flex-1 items-center gap-2"
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted dark:text-dark-text-muted" />
             <input
               type="text"
               value={search}
@@ -154,7 +155,7 @@ export function FacturationPage() {
               className={`rounded-xl px-3 py-1.5 text-xs font-semibold ${
                 statut === t.value
                   ? 'bg-light-primary text-white dark:bg-dark-primary dark:text-dark-bg'
-                  : 'bg-light-surface-2 text-light-text-secondary dark:bg-dark-surface-2 dark:text-dark-text-secondary'
+                  : 'bg-light-surface-2 text-light-text-secondary dark:text-dark-text-secondary dark:bg-dark-surface-2 dark:text-dark-text-secondary'
               }`}
             >
               {t.label}
@@ -177,7 +178,7 @@ export function FacturationPage() {
         <div className="card-surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
+              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:text-dark-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
                 <tr>
                   <th className="px-4 py-3">N° Facture</th>
                   <th className="px-4 py-3">Patient</th>
@@ -199,16 +200,17 @@ export function FacturationPage() {
                       <p className="font-semibold text-light-text-primary dark:text-dark-text-primary">
                         {f.patientNomComplet}
                       </p>
-                      <p className="font-mono text-xs text-light-text-muted">{f.patientTelephone}</p>
+                      <p className="font-mono text-xs text-light-text-muted dark:text-dark-text-muted">{f.patientTelephone}</p>
                     </td>
                     <td className="px-4 py-3 text-xs">{formatDateFr(f.dateEmission)}</td>
                     <td className="px-4 py-3">
                       {f.couvertureAssuranceLibelle ? (
-                        <Badge tone="violet">
-                          {f.couvertureAssuranceLibelle} ({f.tauxCouverturePct}%)
-                        </Badge>
+                        <Badge variant="outline">
+  <BookmarkIcon data-icon="inline-start" />
+  {f.couvertureAssuranceLibelle} ({f.tauxCouverturePct}%)
+</Badge>
                       ) : (
-                        <span className="text-xs text-light-text-muted">Privé 100%</span>
+                        <span className="text-xs text-light-text-muted dark:text-dark-text-muted">Privé 100%</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right font-mono font-semibold">
@@ -284,7 +286,7 @@ export function FacturationPage() {
 
           <div className="space-y-2 rounded-xl border border-light-border bg-light-surface-2/60 p-3 dark:border-dark-border dark:bg-dark-surface-2/60">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase text-light-text-muted">Actes facturés</span>
+              <span className="text-xs font-bold uppercase text-light-text-muted dark:text-dark-text-muted">Actes facturés</span>
               <Button
                 type="button"
                 size="sm"

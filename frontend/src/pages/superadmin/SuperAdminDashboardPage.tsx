@@ -1,19 +1,14 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowUpRight,
-  Building2,
-  ClipboardCheck,
-  CreditCard,
-  LifeBuoy,
-  Users,
-} from 'lucide-react';
+import { ArrowUpRight, ClipboardCheck } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatDateFr, formatFcfa } from '../../lib/format';
 import type { SuperAdminDashboard } from '../../types/api';
 import { DossierStatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { ErrorState, Skeleton } from '../../components/ui/DataFeedback';
+import { ErrorState } from '../../components/ui/DataFeedback';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/shadcn/card';
+import { Skeleton } from '../../components/ui/shadcn/skeleton';
 
 export function SuperAdminDashboardPage() {
   const [data, setData] = useState<SuperAdminDashboard | null>(null);
@@ -37,87 +32,142 @@ export function SuperAdminDashboardPage() {
     void load();
   }, []);
 
-  if (loading && !data) return <Skeleton className="h-96 w-full" />;
+  if (loading && !data) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-7 w-44" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+          <Skeleton className="h-9 w-56" />
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <Skeleton className="h-28 rounded-xl" />
+          <Skeleton className="h-28 rounded-xl" />
+          <Skeleton className="h-28 rounded-xl" />
+          <Skeleton className="h-28 rounded-xl" />
+          <Skeleton className="h-28 rounded-xl" />
+        </div>
+        <div className="grid gap-4 lg:grid-cols-7">
+          <Skeleton className="h-80 rounded-xl lg:col-span-4" />
+          <Skeleton className="h-80 rounded-xl lg:col-span-3" />
+        </div>
+      </div>
+    );
+  }
+
   if (error || !data) return <ErrorState message={error ?? 'Erreur'} onRetry={() => void load()} />;
 
+  const maxCity = Math.max(1, ...data.repartitionParVille.map((v) => v.count));
+
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-light-border bg-light-surface p-6 dark:border-dark-border dark:bg-dark-surface sm:flex-row sm:items-center">
+    <div className="space-y-6 animate-fade-in motion-reduce:animate-none">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-violet/10 px-3 py-1 text-xs font-bold text-brand-violet">
-            Gouvernance Plateforme MonCabinet CI
-          </span>
-          <h1 className="mt-2 font-display text-2xl font-semibold text-light-text-primary dark:text-dark-text-primary">
-            Super Administration Plateforme
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+            Supervision
           </h1>
-          <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">
-            Supervision des établissements agréés, contrôle des dossiers de conformité et revenus SaaS.
+          <p className="mt-1 text-sm text-muted-foreground">
+            Établissements, conformité documentaire et revenus de la plateforme.
           </p>
         </div>
         <Link to="/super-admin/verifications">
-          <Button variant="primary" icon={<ClipboardCheck className="h-4 w-4" />}>
-            File des vérifications ({data.dossiersEnAttente})
+          <Button size="sm" variant="primary" className="h-9" icon={<ClipboardCheck className="h-4 w-4" />}>
+            Vérifications ({data.dossiersEnAttente})
           </Button>
         </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label="Établissements actifs" value={String(data.etablissementsActifs)} icon={Building2} />
-        <StatCard label="Dossiers en attente" value={String(data.dossiersEnAttente)} icon={ClipboardCheck} highlight />
-        <StatCard label="Revenus abonnements" value={formatFcfa(data.revenusAbonnementsFcfa)} icon={CreditCard} />
-        <StatCard label="Tickets ouverts" value={String(data.ticketsOuverts)} icon={LifeBuoy} />
-        <StatCard label="Utilisateurs totaux" value={String(data.totalUtilisateurs)} icon={Users} />
+        <StatCard label="Établissements actifs" value={String(data.etablissementsActifs)} />
+        <StatCard
+          label="Dossiers en attente"
+          value={String(data.dossiersEnAttente)}
+          highlight={data.dossiersEnAttente > 0}
+        />
+        <StatCard label="Revenus abonnements" value={formatFcfa(data.revenusAbonnementsFcfa)} />
+        <StatCard label="Tickets ouverts" value={String(data.ticketsOuverts)} />
+        <StatCard label="Utilisateurs totaux" value={String(data.totalUtilisateurs)} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="card-surface overflow-hidden lg:col-span-2">
-          <div className="flex items-center justify-between border-b border-light-border px-5 py-4 dark:border-dark-border">
-            <h2 className="font-display text-base font-bold">Dernières demandes d'agrément</h2>
+      <div className="grid gap-4 lg:grid-cols-7">
+        <Card className="overflow-hidden lg:col-span-4">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border pb-4">
+            <div className="space-y-1">
+              <CardTitle className="text-[15px] font-semibold">Dernières demandes d’agrément</CardTitle>
+              <CardDescription className="text-xs">Dossiers soumis à validation administrative</CardDescription>
+            </div>
             <Link
               to="/super-admin/verifications"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-light-primary hover:underline dark:text-dark-primary"
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               Tout voir <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
-          </div>
-          <div className="divide-y divide-light-border dark:divide-dark-border">
-            {data.dernieresDemandes.map((d) => (
-              <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-                <div>
-                  <p className="font-mono text-xs font-bold text-brand-violet">{d.numeroDossier}</p>
-                  <p className="text-sm font-bold">{d.cabinetNom}</p>
-                  <p className="text-xs text-light-text-muted">
-                    {d.typeEtablissement} · {d.commune}, {d.ville} · {formatDateFr(d.dateSoumission)}
-                  </p>
+          </CardHeader>
+          <div className="divide-y divide-border">
+            {data.dernieresDemandes.length === 0 ? (
+              <p className="px-5 py-10 text-center text-sm text-muted-foreground">
+                Aucune demande récente.
+              </p>
+            ) : (
+              data.dernieresDemandes.map((d) => (
+                <div
+                  key={d.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-muted/30 sm:px-6"
+                >
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-medium text-primary">{d.numeroDossier}</p>
+                    <p className="truncate text-sm font-medium text-foreground">{d.cabinetNom}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {d.typeEtablissement} · {d.commune}, {d.ville} · {formatDateFr(d.dateSoumission)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <DossierStatusBadge statut={d.statut} />
+                    <Link to={`/super-admin/etablissements/${d.cabinetId}`}>
+                      <Button size="sm" variant="secondary">
+                        Inspecter
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <DossierStatusBadge statut={d.statut} />
-                  <Link to={`/super-admin/etablissements/${d.cabinetId}`}>
-                    <Button size="sm" variant="secondary">
-                      Inspecter
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
-        </div>
+        </Card>
 
-        <div className="card-surface p-5">
-          <h2 className="font-display text-base font-bold">Couverture territoriale</h2>
-          <p className="mb-4 text-xs text-light-text-secondary">Établissements enregistrés par ville</p>
-          <div className="space-y-3">
-            {data.repartitionParVille.map((v) => (
-              <div
-                key={v.ville}
-                className="flex items-center justify-between rounded-xl bg-light-surface-2 px-3.5 py-2.5 text-sm dark:bg-dark-surface-2"
-              >
-                <span className="font-medium">{v.ville}</span>
-                <span className="font-mono font-bold text-light-primary dark:text-dark-primary">{v.count}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <Card className="lg:col-span-3">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-[15px] font-semibold">Couverture territoriale</CardTitle>
+            <CardDescription className="text-xs">Établissements enregistrés par ville</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {data.repartitionParVille.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Aucune donnée disponible.</p>
+            ) : (
+              data.repartitionParVille.map((v, idx) => {
+                const width = Math.max(4, Math.round((v.count / maxCity) * 100));
+                return (
+                  <div key={v.ville} className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="truncate font-medium text-foreground">{v.ville}</span>
+                      <span className="shrink-0 font-mono text-xs font-medium text-foreground tabular-nums">
+                        {v.count}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-full rounded-full ${idx === 0 ? 'bg-primary' : 'bg-primary/45'}`}
+                        style={{ width: `${width}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
@@ -126,23 +176,22 @@ export function SuperAdminDashboardPage() {
 function StatCard({
   label,
   value,
-  icon: Icon,
   highlight,
 }: {
   label: string;
   value: string;
-  icon: typeof Building2;
   highlight?: boolean;
 }) {
   return (
-    <div className="card-surface p-5">
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-light-text-secondary">{label}</span>
-        <Icon className={`h-4 w-4 ${highlight ? 'text-amber-500' : 'text-brand-violet'}`} />
-      </div>
-      <p className="mt-2 font-mono text-xl font-semibold text-light-text-primary dark:text-dark-text-primary">
+    <Card className="flex min-h-24 flex-col justify-between p-5">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <p
+        className={`mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums ${
+          highlight ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'
+        }`}
+      >
         {value}
       </p>
-    </div>
+    </Card>
   );
 }

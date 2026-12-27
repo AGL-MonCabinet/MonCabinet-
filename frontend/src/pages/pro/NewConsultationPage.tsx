@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Activity, ArrowRight, CheckCircle2, FilePlus2, HeartPulse, Stethoscope } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
@@ -108,7 +108,7 @@ export function NewConsultationPage() {
         {/* Left column: Patient & Vitals */}
         <div className="space-y-4">
           <div className="card-surface space-y-4 p-5">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-light-text-muted">
+            <h2 className="font-display text-sm font-bold uppercase tracking-wider text-light-text-muted dark:text-dark-text-muted">
               1. Patient & Cadre
             </h2>
             <Select label="Patient" value={patientId} onChange={(e) => setPatientId(e.target.value)}>
@@ -131,7 +131,7 @@ export function NewConsultationPage() {
           </div>
 
           <div className="card-surface space-y-4 p-5">
-            <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-light-text-muted">
+            <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-light-text-muted dark:text-dark-text-muted">
               <HeartPulse className="h-4 w-4 text-rose-500" /> 2. Constantes vitales
             </h2>
             <div className="grid grid-cols-2 gap-3">
@@ -162,7 +162,7 @@ export function NewConsultationPage() {
 
         {/* Right 2 cols: Clinical notes */}
         <div className="card-surface space-y-4 p-6 lg:col-span-2">
-          <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-light-text-muted">
+          <h2 className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-wider text-light-text-muted dark:text-dark-text-muted">
             <Activity className="h-4 w-4 text-light-primary" /> 3. Observation médicale & Conclusion
           </h2>
 

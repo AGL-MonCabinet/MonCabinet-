@@ -30,6 +30,15 @@ public class CabinetDocument extends AuditableEntity {
     @Column(name = "taille_label", length = 40)
     private String tailleLabel;
 
+    @Column(name = "storage_path", length = 500)
+    private String storagePath;
+
+    @Column(name = "content_type", length = 100)
+    private String contentType;
+
+    @Column(name = "taille_octets")
+    private Long tailleOctets;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private StatutDocumentDossier statut = StatutDocumentDossier.DEPOSE;
@@ -51,6 +60,12 @@ public class CabinetDocument extends AuditableEntity {
     public void setNomFichier(String nomFichier) { this.nomFichier = nomFichier; }
     public String getTailleLabel() { return tailleLabel; }
     public void setTailleLabel(String tailleLabel) { this.tailleLabel = tailleLabel; }
+    public String getStoragePath() { return storagePath; }
+    public void setStoragePath(String storagePath) { this.storagePath = storagePath; }
+    public String getContentType() { return contentType; }
+    public void setContentType(String contentType) { this.contentType = contentType; }
+    public Long getTailleOctets() { return tailleOctets; }
+    public void setTailleOctets(Long tailleOctets) { this.tailleOctets = tailleOctets; }
     public StatutDocumentDossier getStatut() { return statut; }
     public void setStatut(StatutDocumentDossier statut) { this.statut = statut; }
     public String getCommentaire() { return commentaire; }

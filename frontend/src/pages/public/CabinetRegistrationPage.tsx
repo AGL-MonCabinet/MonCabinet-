@@ -1,11 +1,56 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Check, CheckCircle2 } from 'lucide-react';
-import DotField from '../../components/ui/DotField';
+import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, BadgeCheck, Check, CheckCircle2, Copy, FileUp, ShieldCheck, Trash2 } from 'lucide-react';
 import { apiFetch, ApiClientError } from '../../lib/api';
-import { useThemeStore } from '../../stores/themeStore';
-import { CabinetDossierDetail, TypePromoteur } from '../../types/api';
+import { Badge } from '../../components/ui/Badge';
+import { BrandLogo } from '../../components/ui/BrandLogo';
+import { ThemeToggle } from '../../components/ui/ThemeToggle';
+import { CabinetDossierDetail, PublicPlatformSettings, TypePromoteur } from '../../types/api';
 import { toast } from '../../stores/toastStore';
+import { CabinetMapPicker } from '../../components/public/CabinetMapPicker';
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const ALLOWED_UPLOAD_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png'];
+
+const ESTABLISHMENT_TYPES = [
+  'Cabinet médical',
+  'Clinique de proximité',
+  'Centre de santé urbain',
+  'Polyclinique',
+  'Cabinet dentaire',
+  'Laboratoire d’analyses',
+  'Centre d’imagerie médicale',
+  'Autre',
+];
+
+const SPECIALTIES = [
+  'Médecine générale & Pédiatrie',
+  'Médecine générale',
+  'Gynécologie-Obstétrique',
+  'Cardiologie',
+  'Pédiatrie',
+  'Dermatologie',
+  'Ophtalmologie',
+  'ORL',
+  'Cabinet dentaire',
+  'Autre',
+];
+
+const LEGAL_FORMS = [
+  'SARL',
+  'SA',
+  'SAS',
+  'Cabinet de groupe',
+  'Association',
+  'ONG',
+  'Autre',
+];
+
+const formatBytesLabel = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo`;
+};
 
 const STEPS = [
   { id: 1, num: '01', label: 'Responsable' },
@@ -20,11 +65,43 @@ const stepSectionClass =
   'flex flex-col gap-5';
 
 export const CabinetRegistrationPage: React.FC = () => {
-  const resolvedTheme = useThemeStore((state) => state.resolved);
+  const [searchParams] = useSearchParams();
+  const selectedPlanParam = searchParams.get('plan');
+  const selectedPlanLabel =
+    selectedPlanParam === 'annuel'
+      ? 'Offre annuelle · 350 000 FCFA / an'
+      : selectedPlanParam === 'mensuel'
+        ? 'Offre mensuelle · 30 000 FCFA / mois'
+        : null;
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [createdDossier, setCreatedDossier] = useState<CabinetDossierDetail | null>(null);
   const [certified, setCertified] = useState(false);
+  const [cguAccepted, setCguAccepted] = useState(false);
+  const [sameAsResponsable, setSameAsResponsable] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<Record<string, File | null>>({});
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [otherTypeEtablissement, setOtherTypeEtablissement] = useState('');
+  const [otherSpecialite, setOtherSpecialite] = useState('');
+  const [platformSettings, setPlatformSettings] = useState<PublicPlatformSettings | null>(null);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [settingsError, setSettingsError] = useState(false);
+
+  const loadPlatformSettings = async () => {
+    setSettingsLoading(true);
+    setSettingsError(false);
+    try {
+      setPlatformSettings(await apiFetch<PublicPlatformSettings>('/api/public/platform-settings'));
+    } catch {
+      setSettingsError(true);
+    } finally {
+      setSettingsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadPlatformSettings();
+  }, []);
 
   const [form, setForm] = useState({
     responsableNom: '',
@@ -37,10 +114,13 @@ export const CabinetRegistrationPage: React.FC = () => {
     adresse: '',
     commune: '',
     ville: '',
+    latitude: '',
+    longitude: '',
     telephonePro: '',
     emailPro: '',
     responsableMedicoLegal: '',
     dateCreationEtablissement: '',
+    horaires: 'Lun - Sam • 07:30 - 19:00',
     typePromoteur: 'MORALE' as TypePromoteur,
     raisonSociale: '',
     formeJuridique: '',
@@ -50,6 +130,7 @@ export const CabinetRegistrationPage: React.FC = () => {
     promoteurNom: '',
     promoteurTelephone: '',
     promoteurCni: '',
+    numeroOrdre: '',
   });
 
   const docs =
@@ -63,6 +144,45 @@ export const CabinetRegistrationPage: React.FC = () => {
           { codeType: 'ARRETE_OUVERTURE', libelle: "Autorisation d'exercice & ouverture", description: 'Délivrée par le Ministère de la Santé.' },
           { codeType: 'ORDRE_CNI', libelle: "CNI & Inscription à l'Ordre des Médecins", description: "Pièce d'identité et inscription ordinale." },
         ];
+
+  const resolvedTypeEtablissement =
+    form.typeEtablissement === 'Autre' ? otherTypeEtablissement.trim() : form.typeEtablissement.trim();
+  const resolvedSpecialite =
+    form.specialitePrincipale === 'Autre' ? otherSpecialite.trim() : form.specialitePrincipale.trim();
+
+  const validateFileSelection = (file: File | null): boolean => {
+    if (!file) return false;
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    if (!ALLOWED_UPLOAD_EXTENSIONS.includes(ext)) {
+      toast.error('Format non accepté', 'Veuillez sélectionner un fichier PDF, JPG ou PNG.');
+      return false;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast.error('Fichier trop volumineux', 'La taille maximale autorisée est de 10 Mo.');
+      return false;
+    }
+    return true;
+  };
+
+  const handleFileChange = (codeType: string, file: File | null) => {
+    if (!file) {
+      setSelectedFiles((prev) => ({ ...prev, [codeType]: null }));
+      return;
+    }
+    if (!validateFileSelection(file)) return;
+    setSelectedFiles((prev) => ({ ...prev, [codeType]: file }));
+  };
+
+  const validateStep3 = () =>
+    form.typePromoteur === 'MORALE'
+      ? Boolean(
+          form.raisonSociale.trim() &&
+            form.formeJuridique.trim() &&
+            form.numeroRccm.trim() &&
+            form.numeroDfe.trim() &&
+            form.representantLegal.trim()
+        )
+      : Boolean(form.promoteurNom.trim() && form.promoteurTelephone.trim() && form.promoteurCni.trim());
 
   const validateCurrentStep = () => {
     if (step === 1) {
@@ -79,8 +199,8 @@ export const CabinetRegistrationPage: React.FC = () => {
 
     if (step === 2 && (
         !form.cabinetNom.trim() ||
-        !form.typeEtablissement.trim() ||
-        !form.specialitePrincipale.trim() ||
+        !resolvedTypeEtablissement ||
+        !resolvedSpecialite ||
         !form.adresse.trim() ||
         !form.commune.trim() ||
         !form.ville.trim() ||
@@ -91,16 +211,7 @@ export const CabinetRegistrationPage: React.FC = () => {
         return false;
     }
 
-    if (
-        step === 3 &&
-        (form.typePromoteur === 'MORALE'
-          ? !form.raisonSociale.trim() ||
-            !form.formeJuridique.trim() ||
-            !form.numeroRccm.trim() ||
-            !form.numeroDfe.trim() ||
-            !form.representantLegal.trim()
-          : !form.promoteurNom.trim() || !form.promoteurTelephone.trim() || !form.promoteurCni.trim())
-    ) {
+    if (step === 3 && !validateStep3()) {
         toast.error('Informations juridiques incomplètes', 'Renseignez les informations du promoteur pour continuer.');
         return false;
     }
@@ -112,9 +223,24 @@ export const CabinetRegistrationPage: React.FC = () => {
     if (validateCurrentStep()) setStep((current) => Math.min(current + 1, 5));
   };
 
+  const handleCopyDossierCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      toast.success('Numéro copié', `${code} copié dans le presse-papiers.`);
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      toast.error('Copie impossible', 'Sélectionnez le numéro manuellement pour le copier.');
+    }
+  };
+
   const handleSubmit = async () => {
-    if (!certified) {
-      toast.error('Attestation requise', 'Veuillez certifier l’exactitude des informations.');
+    if (!platformSettings?.cabinetRegistrationEnabled) return;
+    if (!certified || !cguAccepted) {
+      toast.error(
+        'Validation requise',
+        'Veuillez certifier l’exactitude des informations et accepter les CGU et la politique de confidentialité.'
+      );
       return;
     }
     if (
@@ -130,8 +256,8 @@ export const CabinetRegistrationPage: React.FC = () => {
     }
     if (
       !form.cabinetNom.trim() ||
-      !form.typeEtablissement.trim() ||
-      !form.specialitePrincipale.trim() ||
+      !resolvedTypeEtablissement ||
+      !resolvedSpecialite ||
       !form.adresse.trim() ||
       !form.commune.trim() ||
       !form.ville.trim() ||
@@ -143,9 +269,14 @@ export const CabinetRegistrationPage: React.FC = () => {
       setStep(2);
       return;
     }
+    if (!validateStep3()) {
+      toast.error('Informations juridiques incomplètes', 'Renseignez les informations du promoteur pour continuer.');
+      setStep(3);
+      return;
+    }
     setSubmitting(true);
     try {
-      const res = await apiFetch<CabinetDossierDetail>('/api/public/onboarding/register', {
+      let res = await apiFetch<CabinetDossierDetail>('/api/public/onboarding/register', {
         method: 'POST',
         body: JSON.stringify({
           responsableNom: form.responsableNom,
@@ -153,13 +284,16 @@ export const CabinetRegistrationPage: React.FC = () => {
           responsableEmail: form.responsableEmail,
           responsableTelephone: form.responsableTelephone,
           cabinetNom: form.cabinetNom,
-          typeEtablissement: form.typeEtablissement,
-          specialitePrincipale: form.specialitePrincipale,
+          typeEtablissement: resolvedTypeEtablissement,
+          specialitePrincipale: resolvedSpecialite,
           adresse: form.adresse,
           commune: form.commune,
           ville: form.ville,
+          latitude: form.latitude.trim() ? Number(form.latitude) : null,
+          longitude: form.longitude.trim() ? Number(form.longitude) : null,
           telephonePro: form.telephonePro,
           emailPro: form.emailPro,
+          horaires: form.horaires.trim() || null,
           responsableMedicoLegal: form.responsableMedicoLegal || null,
           dateCreationEtablissement: form.dateCreationEtablissement || null,
           typePromoteur: form.typePromoteur,
@@ -171,11 +305,37 @@ export const CabinetRegistrationPage: React.FC = () => {
           promoteurNom: form.promoteurNom || null,
           promoteurTelephone: form.promoteurTelephone || null,
           promoteurCni: form.promoteurCni || null,
+          numeroOrdre: form.numeroOrdre.trim() || null,
+          cguAcceptees: cguAccepted,
         }),
       });
+
+      let failedUploads = 0;
+      for (const doc of res.documents) {
+        const file = selectedFiles[doc.codeType];
+        if (!file) continue;
+        try {
+          const fd = new FormData();
+          fd.append('file', file);
+          res = await apiFetch<CabinetDossierDetail>(
+            `/api/public/onboarding/suivi/${encodeURIComponent(res.numeroDossier)}/documents/${doc.id}`,
+            { method: 'POST', body: fd }
+          );
+        } catch {
+          failedUploads += 1;
+        }
+      }
+
       setCreatedDossier(res);
       setStep(6);
-      toast.success('Demande enregistrée', `Numéro de dossier : ${res.numeroDossier}`);
+      if (failedUploads > 0) {
+        toast.error(
+          'Certaines pièces n’ont pas pu être transmises',
+          `${failedUploads} fichier(s) pourront être déposés depuis la page de suivi.`
+        );
+      } else {
+        toast.success('Demande enregistrée', `Numéro de dossier : ${res.numeroDossier}`);
+      }
     } catch (err) {
       toast.error('Soumission impossible', err instanceof ApiClientError ? err.message : 'Erreur lors de la création.');
     } finally {
@@ -184,107 +344,127 @@ export const CabinetRegistrationPage: React.FC = () => {
   };
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#f7f8f4] text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface [&_*]:!rounded-none [&_[data-step-indicator]]:!rounded-full">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
-        <DotField
-          className="h-full w-full"
-          pattern="grid"
-          dotRadius={1.5}
-          dotSpacing={14}
-          gradientFrom={resolvedTheme === 'dark' ? '#494D54' : '#1B787B'}
-          gradientTo={resolvedTheme === 'dark' ? '#8B9098' : '#2F8A8D'}
-          gradientAngle={135}
-          cursorRadius={240}
-          bulgeStrength={0.6}
-          glowColor={resolvedTheme === 'dark' ? '#F4E6C6' : '#FFF8E8'}
-          glowRadius={160}
-          glowIntensity={0.65}
-          baseOpacity={resolvedTheme === 'dark' ? 0.28 : 0.42}
-          waveAmplitude={0}
-          speed={1}
-          sparkle={false}
-          interactive
-          holdToZoom
-          intro
-          lightMode={resolvedTheme === 'light'}
-        />
-      </div>
+    <main className="min-h-screen bg-muted/40 text-foreground dark:bg-background">
+      <div className="flex min-h-screen flex-col">
+        <header className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur">
+          <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+            <div className="flex items-center gap-4">
+              <BrandLogo to="/" />
+              <span className="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
+              <Link
+                to="/cabinets"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Retour
+              </Link>
+            </div>
+            <ThemeToggle />
+          </div>
+        </header>
 
-      <div className="relative z-10 flex min-h-screen flex-col">
-        <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 sm:px-8">
-          <Link
-            to="/cabinets"
-            className="inline-flex items-center gap-2 bg-light-surface px-4 py-2.5 font-label text-label-md text-light-on-surface shadow-sm ring-1 ring-black/5 transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:bg-dark-surface-container-high dark:text-dark-on-surface"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Retour
-          </Link>
-        </div>
-
-        <section className="mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-6 sm:px-8 sm:py-8">
+        <section className="mx-auto flex w-full max-w-6xl flex-1 items-start px-4 py-8 sm:px-6 sm:py-10">
           <div
             data-testid="cabinet-registration-panel"
-            className="w-full border border-light-outline-variant bg-light-surface shadow-[0_24px_70px_-35px_rgba(0,0,0,0.16)] dark:border-dark-outline-variant dark:bg-dark-surface-container-low"
+            className="w-full overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm"
           >
-            <div className="border-b border-light-outline-variant/70 px-6 py-6 sm:px-9 sm:py-7 dark:border-dark-outline-variant">
-              <p className="mb-2 font-label text-label-sm font-semibold uppercase tracking-[0.18em] text-light-primary dark:text-dark-primary">
-                Espace cabinet · Inscription
-              </p>
-              <h1 className="font-headline text-headline-lg sm:text-display-sm">Créez votre dossier cabinet</h1>
-              <p className="mt-2 max-w-2xl font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Quelques étapes pour présenter votre établissement et préparer son instruction par MonCabinet.
-              </p>
+            <div className="flex flex-col justify-between gap-4 border-b border-border px-6 py-6 sm:flex-row sm:items-start sm:px-9 sm:py-7">
+              <div>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <Badge variant="outline">
+                    <ShieldCheck data-icon="inline-start" />
+                    Espace cabinet · Inscription
+                  </Badge>
+                  <Badge variant="success">
+                    <BadgeCheck data-icon="inline-start" />
+                    30 jours d&apos;essai gratuit
+                  </Badge>
+                  {selectedPlanLabel && (
+                    <Badge variant="secondary">
+                      {selectedPlanLabel}
+                    </Badge>
+                  )}
+                </div>
+                <h1 className="font-headline text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                  Créez votre dossier cabinet
+                </h1>
+                <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
+                  Quelques étapes simples pour présenter votre établissement et préparer son instruction par MonCabinet.
+                </p>
+              </div>
+              <Badge variant="secondary" className="shrink-0 self-start font-mono">
+                Étape {step} / {STEPS.length}
+              </Badge>
             </div>
 
+            {settingsLoading ? (
+              <p role="status" className="px-6 py-8 text-sm text-light-on-surface-variant">Chargement des paramètres d’inscription…</p>
+            ) : settingsError ? (
+              <div className="p-6 sm:p-9">
+                <p role="alert" className="text-sm text-error">Impossible de vérifier si les inscriptions sont ouvertes.</p>
+                <button type="button" onClick={() => void loadPlatformSettings()} className="mt-3 text-sm font-semibold text-light-primary hover:underline">
+                  Réessayer
+                </button>
+              </div>
+            ) : !platformSettings?.cabinetRegistrationEnabled ? (
+              <div className="space-y-3 p-6 sm:p-9">
+                <h2 className="font-headline text-xl font-semibold">Les inscriptions sont temporairement suspendues</h2>
+                <p className="text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Contactez l’assistance pour toute question ou demande d’information.
+                </p>
+                <a className="font-label text-label-md font-semibold text-light-primary hover:underline dark:text-dark-primary" href={`mailto:${platformSettings?.supportEmail ?? ''}`}>
+                  {platformSettings?.supportEmail}
+                </a>
+              </div>
+            ) : (
+              <>
             <nav
               aria-label="Étapes d'inscription"
-              className="border-b border-light-outline-variant px-5 py-5 sm:px-8 dark:border-dark-outline-variant"
+              className="border-b border-border bg-muted/20 px-6 py-4 sm:px-9"
             >
-              <ol className="flex min-w-0 overflow-x-auto pb-2">
+              <ol className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3 lg:flex lg:items-center lg:gap-0">
                 {STEPS.map((s, index) => {
                   const isCurrent = step === s.id;
                   const isComplete = step > s.id;
 
                   return (
-                    <li key={s.id} className="flex min-w-[165px] flex-1 items-center">
+                    <li key={s.id} className="flex min-w-0 items-center lg:flex-1">
                       <button
                         type="button"
                         aria-label={`${s.num} ${s.label}`}
                         aria-current={isCurrent ? 'step' : undefined}
                         disabled={step === 6 || s.id > step}
                         onClick={() => step > s.id && setStep(s.id)}
-                        className={`flex min-w-0 items-center gap-3 py-2 text-left transition-colors ${
+                        className={`flex min-w-0 items-center gap-2.5 py-1 text-left transition-colors ${
                           isCurrent
-                            ? 'text-[#1B787B] dark:text-dark-primary'
+                            ? 'text-primary'
                             : isComplete
-                              ? 'text-[#1B787B] dark:text-dark-primary'
-                              : 'text-light-on-surface-variant/75 dark:text-dark-on-surface-variant/75'
+                              ? 'text-primary'
+                              : 'text-muted-foreground'
                         } disabled:cursor-not-allowed`}
                       >
                         <span
                           data-step-indicator=""
-                          className={`!rounded-full flex h-8 w-8 shrink-0 items-center justify-center border font-mono text-mono-sm transition-colors ${
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-semibold transition-colors ${
                             isCurrent
-                              ? 'border-[#1B787B] bg-[#1B787B] text-white'
+                              ? 'border-primary bg-primary text-primary-foreground shadow-sm'
                               : isComplete
-                                ? 'border-[#2F8A8D] bg-[#E7F1F1] text-[#1B787B] dark:border-dark-primary dark:bg-dark-primary-container dark:text-dark-on-primary-container'
-                                : 'border-light-outline-variant bg-light-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-high'
+                                ? 'border-primary/40 bg-primary/10 text-primary'
+                                : 'border-border bg-background text-muted-foreground'
                           }`}
                         >
-                          {isComplete ? <Check className="h-4 w-4" aria-hidden="true" /> : s.num}
+                          {isComplete ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : s.num}
                         </span>
-                        <span className="flex min-w-0 flex-col items-start gap-1">
-                          <span className="truncate font-label text-label-sm font-medium sm:text-label-md">{s.label}</span>
+                        <span className={`truncate text-xs font-medium sm:text-[13px] ${isCurrent ? 'text-foreground font-semibold' : ''}`}>
+                          {s.label}
                         </span>
                       </button>
                       {index < STEPS.length - 1 && (
                         <span
                           aria-hidden="true"
                           data-step-separator=""
-                          className={`mx-3 h-px min-w-3 flex-1 ${
-                            isComplete
-                              ? 'bg-[#2F8A8D] dark:bg-dark-primary'
-                              : 'bg-light-outline-variant dark:bg-dark-outline-variant'
+                          className={`mx-2.5 hidden h-px min-w-3 flex-1 lg:block ${
+                            isComplete ? 'bg-primary/60' : 'bg-border'
                           }`}
                         />
                       )}
@@ -305,7 +485,7 @@ export const CabinetRegistrationPage: React.FC = () => {
       {step === 1 && (
         <section className={stepSectionClass}>
           <div>
-            <h1 className="font-headline text-headline-md">1. Informations du responsable</h1>
+            <h2 className="font-headline text-headline-md">1. Informations du responsable</h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Ces informations serviront à vous identifier et à vous contacter pendant l&apos;instruction du dossier.
               Vous créerez votre mot de passe uniquement après approbation.
@@ -313,7 +493,7 @@ export const CabinetRegistrationPage: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md">Nom du responsable</span>
+              <span className="font-label text-label-md">Nom du responsable *</span>
               <input
                 type="text"
                 required
@@ -323,7 +503,7 @@ export const CabinetRegistrationPage: React.FC = () => {
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md">Prénom</span>
+              <span className="font-label text-label-md">Prénom *</span>
               <input
                 type="text"
                 required
@@ -344,27 +524,24 @@ export const CabinetRegistrationPage: React.FC = () => {
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md">Téléphone</span>
+              <span className="font-label text-label-md">Téléphone *</span>
               <input
                 type="tel"
                 required
+                placeholder="+225 07 01 02 03 04"
                 value={form.responsableTelephone}
                 onChange={(e) => setForm({ ...form, responsableTelephone: e.target.value })}
                 className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
               />
             </label>
           </div>
-          <div className="flex justify-end">
+          <div className="flex justify-end border-t border-border pt-5">
             <button
               type="button"
               onClick={goToNextStep}
-              className="raised-link-button raised-registration-button"
+              className="inline-flex items-center justify-center rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              <span className="raised-link-button__shadow" aria-hidden="true" />
-              <span className="raised-link-button__edge" aria-hidden="true" />
-              <span className="raised-link-button__front inline-flex items-center gap-2 rounded-xl bg-light-secondary px-5 py-3 font-label text-label-lg text-light-on-secondary dark:bg-dark-secondary dark:text-dark-on-secondary">
-                Continuer
-              </span>
+              Continuer
             </button>
           </div>
         </section>
@@ -381,7 +558,7 @@ export const CabinetRegistrationPage: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="flex flex-col gap-1.5 sm:col-span-2">
-              <span className="font-label text-label-md">Dénomination officielle</span>
+              <span className="font-label text-label-md">Dénomination officielle *</span>
               <input
                 type="text"
                 required
@@ -391,7 +568,7 @@ export const CabinetRegistrationPage: React.FC = () => {
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md">Type d&apos;établissement</span>
+              <span className="font-label text-label-md">Type d&apos;établissement *</span>
               <select
                 required
                 value={form.typeEtablissement}
@@ -399,14 +576,23 @@ export const CabinetRegistrationPage: React.FC = () => {
                 className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
               >
                 <option value="">Choisir un type d’établissement</option>
-                <option>Clinique de proximité</option>
-                <option>Cabinet médical</option>
-                <option>Centre de santé urbain</option>
-                <option>Polyclinique</option>
+                {ESTABLISHMENT_TYPES.map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
               </select>
+              {form.typeEtablissement === 'Autre' && (
+                <input
+                  type="text"
+                  required
+                  placeholder="Précisez le type d’établissement"
+                  value={otherTypeEtablissement}
+                  onChange={(e) => setOtherTypeEtablissement(e.target.value)}
+                  className="mt-1 px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
+                />
+              )}
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md">Spécialité principale</span>
+              <span className="font-label text-label-md">Spécialité principale *</span>
               <select
                 required
                 value={form.specialitePrincipale}
@@ -414,14 +600,23 @@ export const CabinetRegistrationPage: React.FC = () => {
                 className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
               >
                 <option value="">Choisir une spécialité</option>
-                <option>Médecine générale &amp; Pédiatrie</option>
-                <option>Gynécologie-Obstétrique</option>
-                <option>Cardiologie</option>
-                <option>Cabinet dentaire</option>
+                {SPECIALTIES.map((spec) => (
+                  <option key={spec} value={spec}>{spec}</option>
+                ))}
               </select>
+              {form.specialitePrincipale === 'Autre' && (
+                <input
+                  type="text"
+                  required
+                  placeholder="Précisez la spécialité principale"
+                  value={otherSpecialite}
+                  onChange={(e) => setOtherSpecialite(e.target.value)}
+                  className="mt-1 px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
+                />
+              )}
             </label>
             <label className="flex flex-col gap-1.5 sm:col-span-2">
-              <span className="font-label text-label-md">Adresse</span>
+              <span className="font-label text-label-md">Adresse *</span>
               <input
                 type="text"
                 required
@@ -431,7 +626,7 @@ export const CabinetRegistrationPage: React.FC = () => {
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md">Commune</span>
+              <span className="font-label text-label-md">Commune *</span>
               <input
                 type="text"
                 required
@@ -441,7 +636,7 @@ export const CabinetRegistrationPage: React.FC = () => {
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md">Ville</span>
+              <span className="font-label text-label-md">Ville *</span>
               <input
                 type="text"
                 required
@@ -450,8 +645,16 @@ export const CabinetRegistrationPage: React.FC = () => {
                 className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
               />
             </label>
+            <CabinetMapPicker
+              address={form.adresse}
+              commune={form.commune}
+              city={form.ville}
+              latitude={form.latitude}
+              longitude={form.longitude}
+              onChange={({ latitude, longitude }) => setForm((prev) => ({ ...prev, latitude, longitude }))}
+            />
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md">Téléphone professionnel</span>
+              <span className="font-label text-label-md">Téléphone professionnel *</span>
               <input
                 type="tel"
                 required
@@ -461,7 +664,7 @@ export const CabinetRegistrationPage: React.FC = () => {
               />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md">Email professionnel</span>
+              <span className="font-label text-label-md">Email professionnel *</span>
               <input
                 type="email"
                 required
@@ -470,8 +673,27 @@ export const CabinetRegistrationPage: React.FC = () => {
                 className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
               />
             </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-md">Date de création de l&apos;établissement (optionnel)</span>
+              <input
+                type="date"
+                value={form.dateCreationEtablissement}
+                onChange={(e) => setForm({ ...form, dateCreationEtablissement: e.target.value })}
+                className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-md">Horaires d&apos;ouverture (optionnel)</span>
+              <input
+                type="text"
+                placeholder="Lun - Sam • 07:30 - 19:00"
+                value={form.horaires}
+                onChange={(e) => setForm({ ...form, horaires: e.target.value })}
+                className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
+              />
+            </label>
             <label className="flex flex-col gap-1.5 sm:col-span-2">
-              <span className="font-label text-label-md">Responsable médico-légal</span>
+              <span className="font-label text-label-md">Responsable médico-légal (optionnel)</span>
               <input
                 type="text"
                 value={form.responsableMedicoLegal}
@@ -531,7 +753,7 @@ export const CabinetRegistrationPage: React.FC = () => {
           {form.typePromoteur === 'MORALE' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="font-label text-label-md">Raison sociale</span>
+                <span className="font-label text-label-md">Raison sociale *</span>
                 <input
                   type="text"
                   required
@@ -541,7 +763,7 @@ export const CabinetRegistrationPage: React.FC = () => {
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md">Forme juridique</span>
+                <span className="font-label text-label-md">Forme juridique *</span>
                 <select
                   required
                   value={form.formeJuridique}
@@ -549,13 +771,13 @@ export const CabinetRegistrationPage: React.FC = () => {
                   className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
                 >
                   <option value="">Choisir une forme juridique</option>
-                  <option>SARL</option>
-                  <option>SA</option>
-                  <option>SAS</option>
+                  {LEGAL_FORMS.map((jf) => (
+                    <option key={jf} value={jf}>{jf}</option>
+                  ))}
                 </select>
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md">Numéro RCCM</span>
+                <span className="font-label text-label-md">Numéro RCCM *</span>
                 <input
                   type="text"
                   required
@@ -565,7 +787,7 @@ export const CabinetRegistrationPage: React.FC = () => {
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md">Numéro DFE / Compte Contribuable</span>
+                <span className="font-label text-label-md">Numéro DFE / Compte Contribuable *</span>
                 <input
                   type="text"
                   required
@@ -575,7 +797,7 @@ export const CabinetRegistrationPage: React.FC = () => {
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md">Représentant légal</span>
+                <span className="font-label text-label-md">Représentant légal *</span>
                 <input
                   type="text"
                   required
@@ -584,11 +806,40 @@ export const CabinetRegistrationPage: React.FC = () => {
                   className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant"
                 />
               </label>
+              <label className="flex flex-col gap-1.5 sm:col-span-2">
+                <span className="font-label text-label-md">N° d&apos;inscription à l&apos;Ordre des Médecins (optionnel)</span>
+                <input
+                  type="text"
+                  placeholder="Ex : ONMCI-2016-1142"
+                  value={form.numeroOrdre}
+                  onChange={(e) => setForm({ ...form, numeroOrdre: e.target.value })}
+                  className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-md"
+                />
+              </label>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="inline-flex items-center gap-2 sm:col-span-2 cursor-pointer text-sm">
+                <input
+                  type="checkbox"
+                  checked={sameAsResponsable}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setSameAsResponsable(checked);
+                    if (checked) {
+                      setForm((prev) => ({
+                        ...prev,
+                        promoteurNom: `${prev.responsablePrenom} ${prev.responsableNom}`.trim(),
+                        promoteurTelephone: prev.responsableTelephone,
+                      }));
+                    }
+                  }}
+                  className="rounded border-light-outline text-light-primary"
+                />
+                <span>Utiliser les coordonnées du responsable saisi à l&apos;étape 1</span>
+              </label>
               <label className="flex flex-col gap-1.5 sm:col-span-2">
-                <span className="font-label text-label-md">Nom et prénoms du promoteur</span>
+                <span className="font-label text-label-md">Nom et prénoms du promoteur *</span>
                 <input
                   type="text"
                   required
@@ -598,7 +849,7 @@ export const CabinetRegistrationPage: React.FC = () => {
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md">Téléphone</span>
+                <span className="font-label text-label-md">Téléphone *</span>
                 <input
                   type="text"
                   required
@@ -608,12 +859,22 @@ export const CabinetRegistrationPage: React.FC = () => {
                 />
               </label>
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md">N° CNI / Passeport</span>
+                <span className="font-label text-label-md">N° CNI / Passeport *</span>
                 <input
                   type="text"
                   required
                   value={form.promoteurCni}
                   onChange={(e) => setForm({ ...form, promoteurCni: e.target.value })}
+                  className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-md"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 sm:col-span-2">
+                <span className="font-label text-label-md">N° d&apos;inscription à l&apos;Ordre des Médecins (optionnel)</span>
+                <input
+                  type="text"
+                  placeholder="Ex : ONMCI-2016-1142"
+                  value={form.numeroOrdre}
+                  onChange={(e) => setForm({ ...form, numeroOrdre: e.target.value })}
                   className="px-3 py-2 rounded-lg bg-light-surface dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-md"
                 />
               </label>
@@ -647,28 +908,67 @@ export const CabinetRegistrationPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col gap-4">
-            {docs.map((doc) => (
-              <article
-                key={doc.codeType}
-                className="p-4 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-high flex flex-col gap-3"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-title text-title-md">{doc.libelle}</h3>
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {doc.description}
-                    </p>
+            {docs.map((doc) => {
+              const selected = selectedFiles[doc.codeType] ?? null;
+              return (
+                <article
+                  key={doc.codeType}
+                  className="p-4 rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface-container-high flex flex-col gap-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-title text-title-md">{doc.libelle}</h3>
+                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {doc.description}
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-label text-label-md ${
+                        selected
+                          ? 'bg-light-success-container text-light-on-success-container'
+                          : 'bg-light-warning-container text-light-on-warning-container'
+                      }`}
+                    >
+                      {selected ? 'Prêt à envoyer' : 'À joindre'}
+                    </span>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-light-warning-container text-light-on-warning-container font-label text-label-md">
-                    À joindre
-                  </span>
-                </div>
-              </article>
-            ))}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-light-outline-variant px-3.5 py-2 text-sm font-medium hover:bg-muted/50 dark:border-dark-outline-variant">
+                      <FileUp className="h-4 w-4 text-primary" />
+                      <span>{selected ? 'Remplacer le fichier' : 'Choisir un fichier (PDF, JPG, PNG)'}</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                        className="sr-only"
+                        onChange={(e) => {
+                          handleFileChange(doc.codeType, e.target.files?.[0] ?? null);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    {selected && (
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="font-mono text-light-on-surface-variant">
+                          {selected.name} ({formatBytesLabel(selected.size)})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleFileChange(doc.codeType, null)}
+                          className="rounded p-1 text-error hover:bg-light-error-container"
+                          aria-label={`Retirer ${selected.name}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           <div className="rounded-lg border border-light-outline-variant bg-light-surface dark:bg-dark-surface-container-high p-3 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Le dépôt sécurisé des fichiers n&apos;est pas disponible pour le moment. Votre demande sera créée avec ces pièces indiquées comme manquantes ; aucun fichier ne sera considéré comme transmis.
+            Formats acceptés : PDF, JPG ou PNG (10 Mo max par fichier). Les fichiers sélectionnés seront transmis automatiquement lors de la soumission ; les pièces manquantes pourront aussi être ajoutées depuis la page de suivi.
           </div>
 
           <div className="flex justify-between">
@@ -694,47 +994,107 @@ export const CabinetRegistrationPage: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant">
-              <span className="font-label text-label-md text-light-primary">Cabinet</span>
-              <p className="font-title text-title-md mt-1">{form.cabinetNom}</p>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-label text-label-md text-light-primary">Responsable</span>
+                <button type="button" onClick={() => setStep(1)} className="text-xs font-medium text-primary hover:underline">
+                  Modifier
+                </button>
+              </div>
+              <p className="font-title text-title-md mt-1">{form.responsablePrenom} {form.responsableNom}</p>
               <p className="font-body text-body-sm text-light-on-surface-variant">
-                {form.typeEtablissement} • {form.commune}, {form.ville}
+                {form.responsableEmail} • {form.responsableTelephone}
               </p>
             </div>
             <div className="p-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant">
-              <span className="font-label text-label-md text-light-primary">Promoteur &amp; Juridique</span>
-              <p className="font-title text-title-md mt-1">
-                {form.typePromoteur === 'MORALE' ? form.raisonSociale : form.promoteurNom}
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-label text-label-md text-light-primary">Cabinet</span>
+                <button type="button" onClick={() => setStep(2)} className="text-xs font-medium text-primary hover:underline">
+                  Modifier
+                </button>
+              </div>
+              <p className="font-title text-title-md mt-1">{form.cabinetNom}</p>
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                {resolvedTypeEtablissement} • {resolvedSpecialite}
               </p>
               <p className="font-body text-body-sm text-light-on-surface-variant">
-                {form.typePromoteur === 'MORALE' ? `RCCM ${form.numeroRccm}` : `CNI ${form.promoteurCni}`} •{' '}
-                {form.responsableEmail || 'Email à renseigner'}
+                {form.adresse}, {form.commune}, {form.ville}
+              </p>
+              {form.latitude && form.longitude && (
+                <p className="font-mono text-xs text-light-on-surface-variant">
+                  Position carte : {Number(form.latitude).toFixed(5)}°, {Number(form.longitude).toFixed(5)}°
+                </p>
+              )}
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                {form.telephonePro} • {form.emailPro}
+              </p>
+              {(form.horaires || form.dateCreationEtablissement) && (
+                <p className="font-body text-body-sm text-light-on-surface-variant mt-1">
+                  {form.horaires || '—'}{form.dateCreationEtablissement ? ` • Créé le ${form.dateCreationEtablissement}` : ''}
+                </p>
+              )}
+            </div>
+            <div className="p-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant md:col-span-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-label text-label-md text-light-primary">Promoteur &amp; Juridique</span>
+                <button type="button" onClick={() => setStep(3)} className="text-xs font-medium text-primary hover:underline">
+                  Modifier
+                </button>
+              </div>
+              <p className="font-title text-title-md mt-1">
+                {form.typePromoteur === 'MORALE' ? `${form.raisonSociale} (${form.formeJuridique})` : form.promoteurNom}
+              </p>
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                {form.typePromoteur === 'MORALE'
+                  ? `RCCM ${form.numeroRccm} • DFE ${form.numeroDfe} • Représentant : ${form.representantLegal}`
+                  : `CNI ${form.promoteurCni} • Tél : ${form.promoteurTelephone}`}
+                {form.numeroOrdre ? ` • Ordre : ${form.numeroOrdre}` : ''}
               </p>
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
-            <span className="font-label text-label-md">Pièces justificatives ({docs.length} à joindre)</span>
-            {docs.map((d) => (
-              <p key={d.codeType} className="font-body text-body-sm text-light-on-surface-variant">
-                • {d.libelle}
-              </p>
-            ))}
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-label text-label-md">
+                Pièces justificatives ({docs.filter((d) => Boolean(selectedFiles[d.codeType])).length} / {docs.length} jointe(s))
+              </span>
+              <button type="button" onClick={() => setStep(4)} className="text-xs font-medium text-primary hover:underline">
+                Modifier
+              </button>
+            </div>
+            {docs.map((d) => {
+              const f = selectedFiles[d.codeType];
+              return (
+                <p key={d.codeType} className="font-body text-body-sm text-light-on-surface-variant">
+                  • {d.libelle} — {f ? <span className="font-mono">{f.name} ({formatBytesLabel(f.size)})</span> : 'à fournir plus tard'}
+                </p>
+              );
+            })}
           </div>
-          <p className="font-body text-body-sm text-light-on-surface-variant">
-            Les pièces ne seront pas transmises avec cette demande. Le suivi indiquera qu&apos;elles restent à fournir.
-          </p>
 
-          <label className="inline-flex items-center gap-2.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={certified}
-              onChange={(e) => setCertified(e.target.checked)}
-              className="rounded border-light-outline text-light-primary"
-            />
-            <span className="font-body text-body-sm">
-              Je certifie sur l&apos;honneur l&apos;exactitude des informations et m&apos;engage à fournir des pièces authentiques.
-            </span>
-          </label>
+          <div className="flex flex-col gap-3">
+            <label className="inline-flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={certified}
+                onChange={(e) => setCertified(e.target.checked)}
+                className="mt-0.5 rounded border-light-outline text-light-primary"
+              />
+              <span className="font-body text-body-sm">
+                Je certifie sur l&apos;honneur l&apos;exactitude des informations et m&apos;engage à fournir des pièces authentiques.
+              </span>
+            </label>
+            <label className="inline-flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={cguAccepted}
+                onChange={(e) => setCguAccepted(e.target.checked)}
+                className="mt-0.5 rounded border-light-outline text-light-primary"
+              />
+              <span className="font-body text-body-sm">
+                J&apos;accepte les conditions générales d&apos;utilisation et la politique de confidentialité de MonCabinet.
+              </span>
+            </label>
+          </div>
 
           <div className="flex justify-between">
             <button type="button" onClick={() => setStep(4)} className="px-4 py-2.5 rounded-lg border border-light-outline-variant font-label text-label-lg">
@@ -766,9 +1126,19 @@ export const CabinetRegistrationPage: React.FC = () => {
           </div>
 
           <div className="grid w-full max-w-md grid-cols-2 gap-3 border-y border-light-outline-variant py-4 text-left dark:border-dark-outline-variant">
-            <div>
-              <span className="font-label text-label-md text-light-on-surface-variant">Numéro de dossier</span>
-              <p className="font-mono text-mono-md font-semibold">{createdDossier.numeroDossier}</p>
+            <div className="col-span-2 flex items-center justify-between gap-3">
+              <div>
+                <span className="font-label text-label-md text-light-on-surface-variant">Numéro de dossier (à conserver)</span>
+                <p className="font-mono text-mono-md font-semibold">{createdDossier.numeroDossier}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleCopyDossierCode(createdDossier.numeroDossier)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-light-outline-variant px-3 py-1.5 text-xs font-medium hover:bg-muted dark:border-dark-outline-variant"
+              >
+                {copiedCode ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedCode ? 'Copié' : 'Copier'}
+              </button>
             </div>
             <div>
               <span className="font-label text-label-md text-light-on-surface-variant">Établissement</span>
@@ -776,13 +1146,17 @@ export const CabinetRegistrationPage: React.FC = () => {
             </div>
             <div>
               <span className="font-label text-label-md text-light-on-surface-variant">Statut</span>
-              <p className="font-label text-label-md text-warning">
-                {createdDossier.statut === 'DOCUMENTS_MANQUANTS' ? 'Documents manquants' : 'En attente de vérification'}
+              <p className={`font-label text-label-md ${createdDossier.statut === 'DOCUMENTS_MANQUANTS' ? 'text-warning' : 'text-primary'}`}>
+                {createdDossier.statut === 'DOCUMENTS_MANQUANTS' ? 'Documents manquants' : 'Soumis — en attente'}
               </p>
             </div>
-            <div>
+            <div className="col-span-2">
               <span className="font-label text-label-md text-light-on-surface-variant">Prochaine étape</span>
-              <p className="font-body text-body-sm text-light-on-surface-variant">Fournir les pièces manquantes</p>
+              <p className="font-body text-body-sm text-light-on-surface-variant">
+                {createdDossier.statut === 'DOCUMENTS_MANQUANTS'
+                  ? 'Complétez les pièces manquantes depuis la page de suivi.'
+                  : 'Votre dossier est complet. Il va être instruit par MonCabinet.'}
+              </p>
             </div>
           </div>
 
@@ -795,6 +1169,8 @@ export const CabinetRegistrationPage: React.FC = () => {
         </section>
       )}
               </div>
+              </>
+            )}
             </div>
         </section>
       </div>

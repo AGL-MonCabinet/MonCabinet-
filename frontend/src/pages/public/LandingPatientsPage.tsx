@@ -7,8 +7,10 @@ import {
   ChevronRight,
   CircleCheck,
   Clock,
+  FileText,
   MapPin,
   Search,
+  Wallet,
 } from 'lucide-react';
 import heroCaregiver from '../../assets/landing-patient-caregiver.png';
 import heroDoctorMan from '../../assets/landing-patient-doctor-man.png';
@@ -20,6 +22,9 @@ import medicalConsultationPhoto from '../../assets/pexels-6303655.jpg';
 import { ScrollReveal } from '../../components/ui/ScrollReveal';
 import { FaqAccordion, type FaqItem } from '../../components/public/FaqAccordion';
 import { AccordionGallery } from '../../components/public/AccordionGallery';
+import { PatientJourneyShowcase } from '../../components/public/PatientJourneyShowcase';
+import { SpotlightCard } from '../../components/patient/SpotlightCard';
+import { useAuthStore } from '../../stores/authStore';
 
 const EstablishmentMapExplorer = React.lazy(() =>
   import('../../components/public/EstablishmentMapExplorer').then((module) => ({
@@ -81,24 +86,6 @@ const WHY_CHOOSE = [
   'Ordonnances PDF signées accessibles 24h/24 dans votre Espace Patient',
   'Tiers-payant MUGEF-CI, NSIA, AXA et paiement Wave / Orange Money',
   'Protection stricte des données de santé conforme à la Loi 2013-450',
-];
-
-const PATIENT_STEPS = [
-  {
-    step: '01',
-    title: 'Trouvez un établissement',
-    description: 'Filtrez par spécialité ou par commune à Abidjan directement depuis la carte des partenaires.',
-  },
-  {
-    step: '02',
-    title: 'Choisissez votre créneau',
-    description: 'Sélectionnez le médecin et l’horaire disponible qui conviennent à votre emploi du temps.',
-  },
-  {
-    step: '03',
-    title: 'Recevez votre confirmation',
-    description: 'Votre rendez-vous est confirmé par SMS et vos ordonnances restent accessibles dans votre espace.',
-  },
 ];
 
 const PATIENT_FAQ: FaqItem[] = [
@@ -168,6 +155,7 @@ function SmartPhoto({
 
 export const LandingPatientsPage: React.FC = () => {
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
   const reduceMotion = useReducedMotion();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchLocation, setSearchLocation] = useState('');
@@ -187,11 +175,20 @@ export const LandingPatientsPage: React.FC = () => {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    const params = new URLSearchParams();
-    if (searchQuery.trim()) params.set('q', searchQuery.trim());
-    if (searchLocation.trim()) params.set('localisation', searchLocation.trim());
-    const qs = params.toString();
-    navigate(qs ? `/patient/recherche?${qs}` : '/patient/recherche');
+    if (user?.roles.includes('PATIENT')) {
+      const params = new URLSearchParams();
+      if (searchQuery.trim()) params.set('q', searchQuery.trim());
+      if (searchLocation.trim()) params.set('localisation', searchLocation.trim());
+      const qs = params.toString();
+      navigate(qs ? `/patient/recherche?${qs}` : '/patient/recherche');
+      return;
+    }
+    const target = document.getElementById('etablissements-partenaires');
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      navigate('/#etablissements-partenaires');
+    }
   };
 
   return (
@@ -303,7 +300,7 @@ export const LandingPatientsPage: React.FC = () => {
 
       {/* 2. INFOBAR */}
       <section className="relative z-10 mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
-        <ScrollReveal className="grid rounded-xl border border-[#e5eae7] bg-white text-[#10264a] shadow-subtle dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface sm:grid-cols-2 lg:grid-cols-3">
+        <ScrollReveal className="grid rounded-xl border border-[#e5eae7] bg-white text-[#10264a] shadow-subtle dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface md:grid-cols-3">
           {INFO_ITEMS.map(({ icon: Icon, title, lines, to }, i) => {
             const content = (
               <div className="flex gap-4 px-7 py-6">
@@ -370,32 +367,27 @@ export const LandingPatientsPage: React.FC = () => {
       </section>
 
       {/* 4. HOW IT WORKS */}
-      <section className="border-t border-[#e5eae7] bg-[#f7f9f8] py-16 dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
-        <ScrollReveal className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-xl">
-            <p className="text-xs font-medium text-[#1B787B]">Parcours patient</p>
-            <h2 className="mt-2 font-display text-3xl font-semibold tracking-[-0.02em] text-[#10264a] dark:text-white">
+      <section
+        aria-labelledby="patient-journey-heading"
+        className="border-t border-light-outline-variant bg-light-surface py-16 dark:border-dark-outline-variant dark:bg-dark-surface lg:py-20"
+      >
+        <ScrollReveal className="mx-auto flex max-w-7xl flex-col gap-8 px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <p className="font-label text-label-md text-light-primary dark:text-dark-primary">
+              Parcours patient
+            </p>
+            <h2
+              id="patient-journey-heading"
+              className="mt-2 font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface"
+            >
               Votre rendez-vous en trois étapes
             </h2>
+            <p className="mt-2 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              De la recherche d&apos;un établissement à Abidjan jusqu&apos;au suivi de vos ordonnances, chaque étape
+              se fait en ligne.
+            </p>
           </div>
-          <ol className="mt-10 grid gap-6 md:grid-cols-3">
-            {PATIENT_STEPS.map((item) => (
-              <li
-                key={item.step}
-                className="flex flex-col gap-3 rounded-xl border border-[#e5eae7] bg-white p-6 dark:border-dark-outline-variant dark:bg-dark-surface-container"
-              >
-                <span className="font-mono text-xs font-medium text-[#1B787B] dark:text-[#2F8A8D]">
-                  {item.step}
-                </span>
-                <h3 className="font-headline text-base font-semibold text-[#10264a] dark:text-white">
-                  {item.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-[#5b6b80] dark:text-dark-on-surface-variant">
-                  {item.description}
-                </p>
-              </li>
-            ))}
-          </ol>
+          <PatientJourneyShowcase />
         </ScrollReveal>
       </section>
 
@@ -404,8 +396,8 @@ export const LandingPatientsPage: React.FC = () => {
         <ScrollReveal className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
           <div className="overflow-hidden rounded-xl border border-[#e5eae7] shadow-card dark:border-dark-outline-variant">
             <SmartPhoto
-              src="https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1200&q=80"
-              alt="Espace d'accueil moderne et lumineux d'un cabinet partenaire MonCabinet"
+              src={medicalConsultationPhoto}
+              alt="Médecin en consultation avec une patiente dans un cabinet partenaire MonCabinet"
               fallbackLabel="Cabinet Médical MonCabinet"
               className="aspect-[3/2] w-full object-cover"
             />
@@ -429,7 +421,7 @@ export const LandingPatientsPage: React.FC = () => {
             </ul>
             <Link
               to="/espace-patient-acces"
-              className="mt-8 inline-flex h-10 items-center rounded-lg border border-[#1B787B] px-5 text-sm font-semibold text-[#1B787B] transition-colors hover:bg-[#E7F1F1] dark:hover:bg-dark-surface-container-high"
+              className="mt-8 inline-flex h-10 items-center rounded-lg border border-[#1B787B] px-5 text-sm font-semibold text-[#1B787B] transition-colors hover:bg-[#E7F1F1] dark:border-teal-400 dark:text-teal-300 dark:hover:bg-teal-950/50"
             >
               Accéder à mon dossier
             </Link>
@@ -470,35 +462,91 @@ export const LandingPatientsPage: React.FC = () => {
         </ScrollReveal>
       </section>
 
-      <section className="border-t border-[#e6ecf1] bg-[#f7f9f8] py-12 dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
-        <ScrollReveal className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(280px,0.85fr)] lg:px-8">
-          <video
-            className="aspect-video w-full rounded-2xl bg-[#10264a] object-cover shadow-card"
-            controls
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-          >
-            <source src="/moncabinet-presentation.mp4" type="video/mp4" />
-            Votre navigateur ne prend pas en charge la lecture vidéo.
-          </video>
-          <div className="flex flex-col items-start">
-            <p className="text-xs font-medium text-[#1B787B]">Professionnels de santé</p>
-            <h2 className="mt-2 font-display text-2xl font-semibold tracking-[-0.01em] text-[#10264a] dark:text-white">
-              Un espace conçu pour votre cabinet
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[#5b6b80] dark:text-dark-on-surface-variant">
-              Gérez l&apos;agenda, les dossiers et les opérations de votre équipe depuis une plateforme dédiée.
-            </p>
-            <Link
-              to="/cabinets"
-              className="custom-btn btn-1 mt-6 inline-flex min-h-11 items-center justify-center gap-2 px-6 text-sm font-medium text-white"
-            >
-              Découvrir l&apos;espace cabinet <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-            </Link>
-          </div>
+      <section className="border-t border-black/[0.06] bg-light-surface py-16 dark:border-white/[0.07] dark:bg-dark-surface sm:py-20">
+        <ScrollReveal className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <SpotlightCard className="p-5 sm:p-7 lg:p-9">
+            <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(300px,0.8fr)] lg:gap-12">
+              {/* Concentric video frame (outer rounded-2xl p-1.5 -> inner rounded-xl) */}
+              <div className="relative rounded-2xl bg-zinc-100/90 p-1.5 ring-1 ring-black/[0.06] dark:bg-white/[0.04] dark:ring-white/[0.08]">
+                <div className="relative overflow-hidden rounded-xl bg-[#0e1011]">
+                  <video
+                    className="aspect-video w-full object-cover"
+                    controls
+                    muted
+                    loop
+                    playsInline
+                    poster={medicalConsultationPhoto}
+                    preload="metadata"
+                  >
+                    <source src="/moncabinet-presentation.mp4" type="video/mp4" />
+                    Votre navigateur ne prend pas en charge la lecture vidéo.
+                  </video>
+                  <div className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#76dcb4]" aria-hidden="true" />
+                    Aperçu · 0:28
+                  </div>
+                </div>
+              </div>
+
+              {/* Copy & Actions */}
+              <div className="flex flex-col items-start space-y-5">
+                <span className="inline-flex items-center rounded-full border border-[#1B787B]/20 bg-[#1B787B]/10 px-3 py-1 text-xs font-semibold text-[#1B787B] dark:border-[#76dcb4]/25 dark:bg-[#76dcb4]/10 dark:text-[#76dcb4]">
+                  Professionnels de santé
+                </span>
+
+                <div className="space-y-2.5">
+                  <h2
+                    className="font-display text-2xl font-semibold tracking-tight text-zinc-950 dark:text-white sm:text-3xl sm:leading-[1.15]"
+                    style={{ textWrap: 'balance' }}
+                  >
+                    Un espace conçu pour votre cabinet
+                  </h2>
+                  <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-[15px]">
+                    Centralisez l&apos;agenda, les dossiers patients et le suivi de votre équipe dans une interface rapide et sereine.
+                  </p>
+                </div>
+
+                {/* Scannable feature row */}
+                <ul className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
+                  {[
+                    { icon: CalendarCheck, label: 'Agenda partagé en temps réel' },
+                    { icon: FileText, label: 'Dossiers patients structurés' },
+                    { icon: Wallet, label: 'Caisse & suivi des paiements' },
+                  ].map(({ icon: Icon, label }) => (
+                    <li
+                      key={label}
+                      className="flex items-center gap-2.5 text-sm text-zinc-700 dark:text-zinc-300"
+                    >
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1B787B]/10 text-[#1B787B] dark:bg-[#76dcb4]/10 dark:text-[#76dcb4]">
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <span>{label}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Link
+                    to="/cabinets"
+                    className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#1B787B] px-6 text-sm font-semibold text-white shadow-[0_8px_22px_-8px_rgba(27,120,123,0.65)] transition-all hover:-translate-y-px hover:bg-[#166366] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B787B] focus-visible:ring-offset-2 dark:bg-[#76dcb4] dark:text-[#07110d] dark:shadow-[0_8px_24px_-10px_rgba(118,220,180,0.45)] dark:hover:bg-[#66cfa6]"
+                  >
+                    Découvrir l&apos;espace cabinet
+                    <ArrowRight
+                      className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                      strokeWidth={1.9}
+                      aria-hidden="true"
+                    />
+                  </Link>
+                  <Link
+                    to="/inscription-cabinet"
+                    className="inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                  >
+                    Inscrire un cabinet
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </SpotlightCard>
         </ScrollReveal>
       </section>
     </div>

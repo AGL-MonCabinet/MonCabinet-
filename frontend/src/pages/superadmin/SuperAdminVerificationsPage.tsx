@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, ClipboardCheck, Eye } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
@@ -92,7 +92,7 @@ export function SuperAdminVerificationsPage() {
               filter === k.code ? 'ring-2 ring-light-primary dark:ring-dark-primary' : ''
             }`}
           >
-            <p className="text-[11px] font-medium text-light-text-muted">{k.label}</p>
+            <p className="text-[11px] font-medium text-light-text-muted dark:text-dark-text-muted">{k.label}</p>
             <p className="mt-1 font-mono text-2xl font-semibold">{k.value}</p>
           </button>
         ))}
@@ -108,7 +108,7 @@ export function SuperAdminVerificationsPage() {
         <div className="card-surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
+              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:text-dark-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
                 <tr>
                   <th className="px-4 py-3">N° Dossier</th>
                   <th className="px-4 py-3">Établissement</th>
@@ -121,10 +121,10 @@ export function SuperAdminVerificationsPage() {
               <tbody className="divide-y divide-light-border dark:divide-dark-border">
                 {data.dossiers.map((d) => (
                   <tr key={d.id} className="hover:bg-light-surface-2/40 dark:hover:bg-dark-surface-2/40">
-                    <td className="px-4 py-3 font-mono text-xs font-bold text-brand-violet">{d.numeroDossier}</td>
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{d.numeroDossier}</td>
                     <td className="px-4 py-3">
                       <p className="font-bold">{d.cabinetNom}</p>
-                      <p className="text-xs text-light-text-muted">
+                      <p className="text-xs text-light-text-muted dark:text-dark-text-muted">
                         {d.typeEtablissement} · {d.commune}, {d.ville}
                       </p>
                     </td>
@@ -132,7 +132,7 @@ export function SuperAdminVerificationsPage() {
                       <p className="font-semibold">
                         {d.typePromoteur === 'MORALE' ? d.raisonSociale : d.promoteurNom}
                       </p>
-                      <p className="text-light-text-muted">{d.documents.length} pièces jointes</p>
+                      <p className="text-light-text-muted dark:text-dark-text-muted">{d.documents.length} pièces jointes</p>
                     </td>
                     <td className="px-4 py-3 text-xs">{formatDateFr(d.dateSoumission)}</td>
                     <td className="px-4 py-3">

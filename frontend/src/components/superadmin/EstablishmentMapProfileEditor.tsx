@@ -3,6 +3,7 @@ import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-lea
 import L from 'leaflet';
 import { CheckCircle2, ExternalLink, MapPin, Search } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
+import { UI_TEST_MODE_ENABLED } from '../../lib/uiTestApi';
 import type { MapProfileSettings, StatutDossierCabinet } from '../../types/api';
 import { Button } from '../ui/Button';
 import { ErrorState, Skeleton } from '../ui/DataFeedback';
@@ -115,6 +116,14 @@ export function EstablishmentMapProfileEditor({
     setGeocoding(true);
     setCandidates([]);
     try {
+      if (UI_TEST_MODE_ENABLED) {
+        setCandidates([{
+          lat: '5.359900',
+          lon: '-3.967500',
+          display_name: `${address}, ${commune}, ${city}, Côte d’Ivoire (simulation)`,
+        }]);
+        return;
+      }
       const query = encodeURIComponent(`${address}, ${commune}, ${city}, Côte d’Ivoire`);
       const response = await fetch(
         `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${query}`,

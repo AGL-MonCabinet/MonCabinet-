@@ -1,23 +1,15 @@
+import { BadgeCheck } from 'lucide-react';
+import { Badge } from '../../components/ui/shadcn/badge';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Eye, EyeOff, Lock, LogIn, Mail } from 'lucide-react';
 import { AuthSplitLayout } from '../../components/auth/AuthSplitLayout';
 import { apiFetch, ApiClientError } from '../../lib/api';
-import { DEMO_ACCESS_TOKEN, DEMO_PATIENT_ACCESS_TOKEN, useAuthStore } from '../../stores/authStore';
+import { createUiTestAuthResponse, UI_TEST_MODE_ENABLED, UI_TEST_PROFILES } from '../../lib/uiTestApi';
+import { DEMO_ACCESS_TOKEN, useAuthStore } from '../../stores/authStore';
 import { AuthResponse, CabinetSummary } from '../../types/api';
 import { toast } from '../../stores/toastStore';
-
-const DEMO_MODE_ENABLED = import.meta.env.DEV;
-
-const QUICK_PRESETS = [
-  { label: 'Patient', email: 'awa@patient.ci', password: 'Patient2026!', slug: 'horizon-abidjan' },
-  { label: 'Super Admin', email: 'superadmin@moncabinet.ci', password: 'SuperAdmin2026!', slug: '' },
-  { label: 'Praticien', email: 'dr.diallo@horizon.ci', password: 'Horizon2026!', slug: 'horizon-abidjan' },
-  { label: 'Responsable', email: 'gerant@horizon.ci', password: 'Horizon2026!', slug: 'horizon-abidjan' },
-  { label: 'Secrétaire', email: 'secretaire@horizon.ci', password: 'Horizon2026!', slug: 'horizon-abidjan' },
-  { label: 'Caissière', email: 'caisse@horizon.ci', password: 'Horizon2026!', slug: 'horizon-abidjan' },
-] as const;
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -38,31 +30,23 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (DEMO_MODE_ENABLED && email.trim().toLowerCase() === 'awa@patient.ci' && password === 'Patient2026!') {
-      setSession({
-        accessToken: DEMO_PATIENT_ACCESS_TOKEN,
-        refreshToken: DEMO_PATIENT_ACCESS_TOKEN,
-        expiresInMs: 60 * 60 * 1000,
-        user: {
-          id: 50,
-          cabinetId: 1,
-          cabinetSlug: 'horizon-abidjan',
-          cabinetNom: 'Cabinet Médical Horizon',
-          nom: 'Koné',
-          prenom: 'Awa',
-          nomComplet: 'Awa Koné',
-          email: 'awa@patient.ci',
-          telephone: '+225 07 11 22 33 44',
-          roles: ['PATIENT'],
-          praticienId: null,
-          patientId: 10,
-        },
-      });
-      toast.success('Mode patient activé', 'Accès de démonstration ouvert.');
-      navigate('/patient', { replace: true });
-      return;
+    if (UI_TEST_MODE_ENABLED && email.trim()) {
+      const demoAuth = createUiTestAuthResponse(email.trim().toLowerCase(), password, cabinetSlug);
+      if (demoAuth) {
+        setSession(demoAuth);
+        toast.success('Mode test activé', `Session de démonstration : ${demoAuth.user.nomComplet}.`);
+        navigate(
+          demoAuth.user.roles.includes('PATIENT')
+            ? '/patient'
+            : demoAuth.user.roles.includes('SUPER_ADMIN')
+              ? '/super-admin'
+              : '/pro/dashboard',
+          { replace: true },
+        );
+        return;
+      }
     }
-    if (DEMO_MODE_ENABLED && !email.trim() && !password.trim()) {
+    if (UI_TEST_MODE_ENABLED && !email.trim() && !password.trim()) {
       setSession({
         accessToken: DEMO_ACCESS_TOKEN,
         refreshToken: DEMO_ACCESS_TOKEN,
@@ -123,22 +107,22 @@ export const LoginPage: React.FC = () => {
     <AuthSplitLayout audience="cabinet">
       <div className="mx-auto w-full max-w-xl">
         <div className="mb-7 space-y-3">
-          <span className="inline-flex items-center gap-2 rounded-full bg-light-primary-container px-3 py-1.5 font-label text-label-sm text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container">
-            <span className="h-2 w-2 rounded-full bg-brand-green" />
+          <Badge variant="success">
+            <BadgeCheck data-icon="inline-start" />
             Espace professionnel sécurisé
-          </span>
+          </Badge>
           <div className="space-y-2">
             <h1 className="font-headline text-headline-lg">Connexion au cabinet</h1>
             <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Connectez-vous avec les identifiants fournis par votre établissement.
             </p>
-            {DEMO_MODE_ENABLED && (
+            {UI_TEST_MODE_ENABLED && (
               <div className="space-y-2 rounded-xl bg-light-surface-container p-3 dark:bg-dark-surface-container">
                 <p role="status" className="font-body text-body-sm text-light-primary dark:text-dark-primary">
-                  Mode test local : soumettez à vide pour la démo rapide, ou choisissez un profil réel (y compris Super Admin) :
+                  Mode test local : données et actions fictives. Soumettez à vide pour la démo rapide ou choisissez un profil :
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {QUICK_PRESETS.map((preset) => (
+                  {UI_TEST_PROFILES.map((preset) => (
                     <button
                       key={preset.label}
                       type="button"
@@ -162,7 +146,7 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        <form noValidate={DEMO_MODE_ENABLED} onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form noValidate={UI_TEST_MODE_ENABLED} onSubmit={handleSubmit} className="flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
             <span className="font-label text-label-md">Cabinet</span>
             <select

@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { BadgeCheck, Bookmark as BookmarkIcon, Clock as ClockIcon, Droplet } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
@@ -177,19 +178,19 @@ export function DossierMedicalPage() {
           {/* Patient Identity + Allergy Alert + Latest Vitals Strip */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div className="card-surface flex items-center gap-4 p-5">
-              <Avatar name={dossier.patient.nomComplet} size="lg" />
+              <Avatar id={dossier.patient.id} name={dossier.patient.nomComplet} size="lg" />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h2 className="truncate font-display text-lg font-bold text-light-text-primary dark:text-dark-text-primary">
                     {dossier.patient.nomComplet}
                   </h2>
-                  {dossier.groupeSanguin && <Badge tone="danger">{dossier.groupeSanguin}</Badge>}
+                  {dossier.groupeSanguin && <Badge variant="destructive"><Droplet data-icon="inline-start" />{dossier.groupeSanguin}</Badge>}
                 </div>
                 <p className="text-xs text-light-text-secondary dark:text-dark-text-secondary">
                   {dossier.patient.sexe ?? '—'} ·{' '}
                   {dossier.patient.dateNaissance ? formatDateFr(dossier.patient.dateNaissance) : 'Âge NC'}
                 </p>
-                <p className="mt-1 font-mono text-xs text-light-text-muted">
+                <p className="mt-1 font-mono text-xs text-light-text-muted dark:text-dark-text-muted">
                   {dossier.patient.telephone} · {dossier.patient.assuranceNom ?? 'Sans assurance'}
                 </p>
               </div>
@@ -208,7 +209,7 @@ export function DossierMedicalPage() {
             </div>
 
             <div className="card-surface p-5">
-              <p className="text-xs font-bold uppercase text-light-text-muted">
+              <p className="text-xs font-bold uppercase text-light-text-muted dark:text-dark-text-muted">
                 Dernières constantes {latestConsult ? `(${formatDateFr(latestConsult.dateConsultation)})` : ''}
               </p>
               <div className="mt-3 grid grid-cols-4 gap-2 text-center">
@@ -217,28 +218,28 @@ export function DossierMedicalPage() {
                   <p className="mt-1 font-mono text-xs font-bold">
                     {latestConsult?.tensionArterielle ?? '—'}
                   </p>
-                  <p className="text-[10px] text-light-text-muted">TA</p>
+                  <p className="text-[10px] text-light-text-muted dark:text-dark-text-muted">TA</p>
                 </div>
                 <div className="rounded-xl bg-light-surface-2 p-2 dark:bg-dark-surface-2">
                   <HeartPulse className="mx-auto h-3.5 w-3.5 text-rose-500" />
                   <p className="mt-1 font-mono text-xs font-bold">
                     {latestConsult?.poulsBpm ? `${latestConsult.poulsBpm}` : '—'}
                   </p>
-                  <p className="text-[10px] text-light-text-muted">BPM</p>
+                  <p className="text-[10px] text-light-text-muted dark:text-dark-text-muted">BPM</p>
                 </div>
                 <div className="rounded-xl bg-light-surface-2 p-2 dark:bg-dark-surface-2">
                   <Thermometer className="mx-auto h-3.5 w-3.5 text-amber-500" />
                   <p className="mt-1 font-mono text-xs font-bold">
                     {latestConsult?.temperatureC ? `${latestConsult.temperatureC}°` : '—'}
                   </p>
-                  <p className="text-[10px] text-light-text-muted">Temp</p>
+                  <p className="text-[10px] text-light-text-muted dark:text-dark-text-muted">Temp</p>
                 </div>
                 <div className="rounded-xl bg-light-surface-2 p-2 dark:bg-dark-surface-2">
-                  <Weight className="mx-auto h-3.5 w-3.5 text-brand-violet" />
+                  <Weight className="mx-auto h-3.5 w-3.5 text-muted-foreground" />
                   <p className="mt-1 font-mono text-xs font-bold">
                     {latestConsult?.poidsKg ? `${latestConsult.poidsKg}kg` : '—'}
                   </p>
-                  <p className="text-[10px] text-light-text-muted">Poids</p>
+                  <p className="text-[10px] text-light-text-muted dark:text-dark-text-muted">Poids</p>
                 </div>
               </div>
             </div>
@@ -261,7 +262,7 @@ export function DossierMedicalPage() {
                   className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
                     tab === t.id
                       ? 'bg-light-primary text-white shadow-sm dark:bg-dark-primary dark:text-dark-bg'
-                      : 'bg-light-surface text-light-text-secondary hover:bg-light-surface-2 dark:bg-dark-surface dark:text-dark-text-secondary'
+                      : 'bg-light-surface text-light-text-secondary dark:text-dark-text-secondary hover:bg-light-surface-2 dark:bg-dark-surface dark:text-dark-text-secondary'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -296,8 +297,8 @@ export function DossierMedicalPage() {
                           <span className="font-mono text-xs font-bold text-light-primary dark:text-dark-primary">
                             {formatDateTimeFr(c.dateConsultation)}
                           </span>
-                          {c.typeConsultation && <Badge tone="info">{c.typeConsultation}</Badge>}
-                          <span className="text-xs text-light-text-muted">{c.praticienNomComplet}</span>
+                          {c.typeConsultation && <Badge variant="secondary"><BookmarkIcon data-icon="inline-start" />{c.typeConsultation}</Badge>}
+                          <span className="text-xs text-light-text-muted dark:text-dark-text-muted">{c.praticienNomComplet}</span>
                         </div>
                         <h3 className="mt-1 font-display text-base font-bold text-light-text-primary dark:text-dark-text-primary">
                           Motif : {c.motif}
@@ -317,7 +318,7 @@ export function DossierMedicalPage() {
 
                     <div className="mt-3 grid gap-3 rounded-xl bg-light-surface-2/70 p-4 text-xs md:grid-cols-2 dark:bg-dark-surface-2/70">
                       <div>
-                        <p className="font-bold text-light-text-muted">Anamnèse & Examen clinique</p>
+                        <p className="font-bold text-light-text-muted dark:text-dark-text-muted">Anamnèse & Examen clinique</p>
                         <p className="mt-1 text-light-text-primary dark:text-dark-text-primary">
                           {c.observations || '—'}
                         </p>
@@ -328,7 +329,7 @@ export function DossierMedicalPage() {
                         )}
                       </div>
                       <div>
-                        <p className="font-bold text-light-text-muted">Diagnostic & Conduite à tenir</p>
+                        <p className="font-bold text-light-text-muted dark:text-dark-text-muted">Diagnostic & Conduite à tenir</p>
                         <p className="mt-1 font-semibold text-light-primary dark:text-dark-primary">
                           {c.diagnostic || 'En cours d’évaluation'}
                         </p>
@@ -354,14 +355,15 @@ export function DossierMedicalPage() {
                       <span className="font-mono text-xs font-bold text-light-primary dark:text-dark-primary">
                         {o.numeroOrdonnance}
                       </span>
-                      <Badge tone={o.signee ? 'success' : 'warning'}>
+                      <Badge variant={o.signee ? 'success' : 'warning'}>
+  {o.signee ? <BadgeCheck data-icon="inline-start" /> : <ClockIcon data-icon="inline-start" />}
                         {o.signee ? 'Signée électroniquement' : 'Brouillon'}
                       </Badge>
                     </div>
                     <p className="mt-1 text-sm font-semibold">
                       {formatDateFr(o.dateOrdonnance)} · {o.praticienNomComplet}
                     </p>
-                    <p className="text-xs text-light-text-secondary">
+                    <p className="text-xs text-light-text-secondary dark:text-dark-text-secondary">
                       {o.lignes.map((l) => l.medicament).join(', ')}
                     </p>
                   </div>
@@ -390,12 +392,12 @@ export function DossierMedicalPage() {
               {dossier.documents.map((d) => (
                 <div key={d.id} className="card-surface p-4">
                   <div className="flex items-center justify-between">
-                    <Badge tone="info">{d.categorie}</Badge>
-                    <span className="font-mono text-xs text-light-text-muted">{formatDateFr(d.dateDocument)}</span>
+                    <Badge variant="outline"><BookmarkIcon data-icon="inline-start" />{d.categorie}</Badge>
+                    <span className="font-mono text-xs text-light-text-muted dark:text-dark-text-muted">{formatDateFr(d.dateDocument)}</span>
                   </div>
                   <h3 className="mt-2 font-display text-sm font-bold">{d.titre}</h3>
-                  <p className="text-xs text-light-text-secondary">{d.resume ?? d.nomFichier}</p>
-                  <p className="mt-2 font-mono text-[11px] text-light-text-muted">
+                  <p className="text-xs text-light-text-secondary dark:text-dark-text-secondary">{d.resume ?? d.nomFichier}</p>
+                  <p className="mt-2 font-mono text-[11px] text-light-text-muted dark:text-dark-text-muted">
                     {d.nomFichier} ({d.tailleLabel})
                   </p>
                 </div>
@@ -419,7 +421,7 @@ export function DossierMedicalPage() {
                     <strong>{a.utilisateurNom}</strong> ({a.utilisateurRoles}) — {a.action}
                     {a.details ? ` · ${a.details}` : ''}
                   </span>
-                  <span className="font-mono text-light-text-muted">{formatDateTimeFr(a.dateAcces)}</span>
+                  <span className="font-mono text-light-text-muted dark:text-dark-text-muted">{formatDateTimeFr(a.dateAcces)}</span>
                 </div>
               ))}
             </div>

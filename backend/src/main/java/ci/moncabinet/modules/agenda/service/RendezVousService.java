@@ -26,6 +26,7 @@ import ci.moncabinet.modules.medical.repository.*;
 import ci.moncabinet.modules.billing.repository.*;
 import ci.moncabinet.modules.notification.repository.*;
 import ci.moncabinet.core.security.AuthenticatedUser;
+import ci.moncabinet.modules.notification.service.AppNotificationService;
 import ci.moncabinet.modules.notification.service.SmsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +50,7 @@ public class RendezVousService {
     private final FactureRepository factureRepository;
     private final FacturationService facturationService;
     private final SmsService smsService;
+    private final AppNotificationService notificationService;
 
     public RendezVousService(
             DisponibiliteRepository disponibiliteRepository,
@@ -60,7 +62,8 @@ public class RendezVousService {
             CabinetRepository cabinetRepository,
             FactureRepository factureRepository,
             FacturationService facturationService,
-            SmsService smsService
+            SmsService smsService,
+            AppNotificationService notificationService
     ) {
         this.disponibiliteRepository = disponibiliteRepository;
         this.creneauRepository = creneauRepository;
@@ -72,6 +75,7 @@ public class RendezVousService {
         this.factureRepository = factureRepository;
         this.facturationService = facturationService;
         this.smsService = smsService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -278,6 +282,22 @@ public class RendezVousService {
             creneauRepository.save(creneau);
         }
 
+        String appointmentDate = saved.getDateRdv() + " à " + saved.getHeureDebut();
+        notificationService.notifyPatient(
+                saved.getPatient(),
+                "Rendez-vous confirmé",
+                "Votre rendez-vous du " + appointmentDate + " est confirmé.",
+                "/patient/rendez-vous"
+        );
+        if (source == SourceReservation.EN_LIGNE) {
+            notificationService.notifyCabinetTeam(
+                    cabinetId,
+                    "Nouvelle réservation en ligne",
+                    "Un patient a réservé le rendez-vous du " + appointmentDate + ".",
+                    "/pro/agenda"
+            );
+        }
+
         return saved;
     }
 
@@ -366,6 +386,22 @@ public class RendezVousService {
         rdv.setStatut(StatutRendezVous.ANNULE);
         RendezVous saved = rendezVousRepository.save(rdv);
         refreshCreneauStatus(creneau);
+        String appointmentDate = saved.getDateRdv() + " à " + saved.getHeureDebut();
+        if (user.hasRole(Role.PATIENT)) {
+            notificationService.notifyCabinetTeam(
+                    cabinetId,
+                    "Rendez-vous annulé",
+                    "Un patient a annulé le rendez-vous du " + appointmentDate + ".",
+                    "/pro/agenda"
+            );
+        } else {
+            notificationService.notifyPatient(
+                    saved.getPatient(),
+                    "Rendez-vous annulé",
+                    "Votre rendez-vous du " + appointmentDate + " a été annulé par le cabinet.",
+                    "/patient/rendez-vous"
+            );
+        }
         return toRendezVousDto(saved);
     }
 

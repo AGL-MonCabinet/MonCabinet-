@@ -2,6 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Inter strictly limited to ASCII digits 0-9 (U+0030-0039).
+   All letters, accented characters, spaces, and symbols fall through to the existing typeface. */
+@font-face {
+  font-family: 'InterDigits';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/inter-digits.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/inter-digits.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
+
+.numeric {
+  font-family: 'Inter', sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
 .custom-btn {
   width: 130px;
   height: 40px;
@@ -48,24 +74,42 @@
   height: 510px;
   width: 100%;
   z-index: 0;
-  background: #e7f1f1;
+  background: #f7f9f8;
   font-family: inherit;
 }
 
 html.dark .establishment-map {
-  background: #0d1614;
+  background: #0e1011;
+}
+
+.moncabinet-map-shell {
+  position: relative;
+}
+
+.moncabinet-map-shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 400;
+  box-shadow: inset 0 0 0 1px rgb(23 35 31 / 6%), inset 0 12px 32px -18px rgb(27 120 123 / 18%);
+}
+
+html.dark .moncabinet-map-shell::after {
+  box-shadow: inset 0 0 0 1px rgb(118 220 180 / 10%), inset 0 16px 40px -20px rgb(0 0 0 / 60%);
 }
 
 .moncabinet-map--emerald .leaflet-tile-pane {
-  filter: sepia(14%) hue-rotate(128deg) saturate(135%) brightness(1.01) contrast(0.97);
+  filter: sepia(12%) hue-rotate(130deg) saturate(118%) brightness(1.01) contrast(0.98);
 }
 
 .moncabinet-map--voyager .leaflet-tile-pane {
-  filter: saturate(0.84) hue-rotate(-6deg) contrast(1.03) brightness(1.01);
+  filter: saturate(0.72) hue-rotate(-4deg) contrast(1.02) brightness(1.02);
 }
 
 .moncabinet-map--dark .leaflet-tile-pane {
-  filter: hue-rotate(125deg) saturate(135%) brightness(0.95) contrast(1.06);
+  filter: hue-rotate(128deg) saturate(112%) brightness(0.92) contrast(1.08);
 }
 
 .establishment-map-marker-wrapper {
@@ -80,12 +124,18 @@ html.dark .establishment-map {
   height: 32px;
   align-items: center;
   justify-content: center;
-  border: 3px solid #fff;
+  border: 2.5px solid #fff;
   border-radius: 50% 50% 50% 0;
   background: #1b787b;
-  box-shadow: 0 4px 12px rgb(16 38 74 / 28%);
+  box-shadow: 0 6px 16px rgb(23 35 31 / 28%);
   transform: rotate(-45deg);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+html.dark .establishment-map-marker {
+  border-color: #0e1011;
+  background: #76dcb4;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 50%);
 }
 
 .establishment-map-marker span {
@@ -95,29 +145,83 @@ html.dark .establishment-map {
   background: #fff;
 }
 
+html.dark .establishment-map-marker span {
+  background: #07110d;
+}
+
 .establishment-map-marker--cabinet {
-  background: #006c4a;
+  background: #135658;
+}
+
+html.dark .establishment-map-marker--cabinet {
+  background: #4fd1a5;
 }
 
 .establishment-map-marker--labo {
-  background: #334e68;
+  background: #5b3fd9;
+}
+
+html.dark .establishment-map-marker--labo {
+  background: #8e7af5;
 }
 
 .establishment-map-marker--centre {
-  background: #10264a;
+  background: #17231f;
+}
+
+html.dark .establishment-map-marker--centre {
+  background: #2f8a8d;
 }
 
 .establishment-map-marker--selected {
-  background: #10264a;
+  background: #1b787b;
   transform: rotate(-45deg) scale(1.22);
-  box-shadow: 0 0 0 6px rgb(27 120 123 / 28%), 0 8px 18px rgb(16 38 74 / 38%);
+  box-shadow: 0 0 0 6px rgb(27 120 123 / 24%), 0 10px 24px rgb(23 35 31 / 36%);
+}
+
+.establishment-map-marker--selected::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid #1b787b;
+  opacity: 0;
+  animation: mc-marker-pulse 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
+html.dark .establishment-map-marker--selected {
+  background: #76dcb4;
+  box-shadow: 0 0 0 6px rgb(118 220 180 / 22%), 0 10px 28px rgb(0 0 0 / 58%);
+}
+
+html.dark .establishment-map-marker--selected::before {
+  border-color: #76dcb4;
+}
+
+@keyframes mc-marker-pulse {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
 }
 
 /* Clusters & Popups personnalisés MonCabinet */
 .moncabinet-map-shell .marker-cluster-small,
 .moncabinet-map-shell .marker-cluster-medium,
 .moncabinet-map-shell .marker-cluster-large {
-  background-color: rgb(27 120 123 / 24%);
+  background-color: rgb(27 120 123 / 22%);
+  backdrop-filter: blur(4px);
+}
+
+html.dark .moncabinet-map-shell .marker-cluster-small,
+html.dark .moncabinet-map-shell .marker-cluster-medium,
+html.dark .moncabinet-map-shell .marker-cluster-large {
+  background-color: rgb(118 220 180 / 20%);
 }
 
 .moncabinet-map-shell .marker-cluster-small div,
@@ -126,20 +230,38 @@ html.dark .establishment-map {
   background-color: #1b787b;
   color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 2px 8px rgb(16 38 74 / 25%);
+  box-shadow: 0 4px 14px rgb(23 35 31 / 24%);
+}
+
+html.dark .moncabinet-map-shell .marker-cluster-small div,
+html.dark .moncabinet-map-shell .marker-cluster-medium div,
+html.dark .moncabinet-map-shell .marker-cluster-large div {
+  background-color: #76dcb4;
+  color: #07110d;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 45%);
 }
 
 .moncabinet-map-shell .leaflet-popup-content-wrapper {
   border-radius: 16px;
-  box-shadow: 0 18px 36px -16px rgb(16 38 74 / 35%);
+  background: rgb(255 255 255 / 95%);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 20px 44px -18px rgb(23 35 31 / 34%);
   padding: 2px;
+  border: 1px solid rgb(23 35 31 / 6%);
 }
 
 html.dark .moncabinet-map-shell .leaflet-popup-content-wrapper,
 html.dark .moncabinet-map-shell .leaflet-popup-tip {
-  background: #131e1b;
-  color: #ecf3f0;
-  border: 1px solid #243630;
+  background: rgb(17 19 20 / 94%);
+  color: #f1f5f3;
+  border: 1px solid rgb(118 220 180 / 14%);
+  backdrop-filter: blur(12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .establishment-map-marker--selected::before {
+    animation: none;
+  }
 }
 
 .moncabinet-map-shell .leaflet-control-attribution {
@@ -166,13 +288,49 @@ html.dark .moncabinet-map-shell .leaflet-control-attribution {
   --color-brand-soft: #E7F1F1;
   --color-accent: #5B3FD9;
   --color-accent-soft: #F2EEFC;
-  --color-bg: #F7F9F8;
+  --color-bg: #F7F8F8;
   --color-sidebar: #FFFFFF;
   --color-card: #FFFFFF;
-  --color-border: #E5EAE7;
-  --color-ink-primary: #17231F;
-  --color-ink-secondary: #374640;
-  --color-ink-muted: #54615C;
+  --color-surface-2: #F4F5F5;
+  --color-border: #E4E6E7;
+  --color-ink-primary: #11181C;
+  --color-ink-secondary: #3E484D;
+  --color-ink-muted: #687076;
+
+  /* Shadcn Admin design tokens (light) */
+  --radius: 0.625rem;
+  --background: 0 0% 100%;
+  --foreground: 204 20% 9%;
+  --card: 0 0% 100%;
+  --card-foreground: 204 20% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 204 20% 9%;
+  --primary: 182 64% 29%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 14% 96%;
+  --secondary-foreground: 204 20% 14%;
+  --muted: 210 14% 96%;
+  --muted-foreground: 205 7% 44%;
+  --accent: 210 14% 95%;
+  --accent-foreground: 204 20% 14%;
+  --destructive: 0 76% 42%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 210 12% 90%;
+  --input: 210 12% 88%;
+  --ring: 182 64% 29%;
+  --chart-1: 182 64% 29%;
+  --chart-2: 182 48% 42%;
+  --chart-3: 173 32% 56%;
+  --chart-4: 38 72% 48%;
+  --chart-5: 215 16% 47%;
+  --sidebar: 0 0% 99%;
+  --sidebar-foreground: 204 16% 18%;
+  --sidebar-primary: 182 64% 29%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 182 28% 95%;
+  --sidebar-accent-foreground: 182 64% 22%;
+  --sidebar-border: 210 12% 91%;
+  --sidebar-ring: 182 64% 29%;
 }
 
 .dark {
@@ -181,18 +339,53 @@ html.dark .moncabinet-map-shell .leaflet-control-attribution {
   --color-brand-soft: #1C2626;
   --color-accent: #8E7AF5;
   --color-accent-soft: #211B38;
-  --color-bg: #0E0F10;
-  --color-sidebar: #141517;
-  --color-card: #1A1C1E;
-  --color-border: #2A2D31;
-  --color-ink-primary: #F4F4F5;
-  --color-ink-secondary: #D4D4D8;
-  --color-ink-muted: #A1A1AA;
+  --color-bg: #0B0D0E;
+  --color-sidebar: #111315;
+  --color-card: #15181B;
+  --color-surface-2: #1D2125;
+  --color-border: #262A2E;
+  --color-ink-primary: #F4F5F6;
+  --color-ink-secondary: #C8CDD0;
+  --color-ink-muted: #8B939A;
+
+  /* Shadcn Admin design tokens (dark) */
+  --background: 210 12% 6%;
+  --foreground: 210 12% 96%;
+  --card: 210 12% 9%;
+  --card-foreground: 210 12% 96%;
+  --popover: 210 12% 10%;
+  --popover-foreground: 210 12% 96%;
+  --primary: 182 50% 42%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 10% 14%;
+  --secondary-foreground: 210 12% 94%;
+  --muted: 210 10% 14%;
+  --muted-foreground: 210 8% 60%;
+  --accent: 210 10% 15%;
+  --accent-foreground: 210 12% 96%;
+  --destructive: 0 72% 52%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 210 10% 17%;
+  --input: 210 10% 20%;
+  --ring: 182 50% 42%;
+  --chart-1: 182 52% 45%;
+  --chart-2: 173 45% 56%;
+  --chart-3: 188 30% 66%;
+  --chart-4: 38 82% 58%;
+  --chart-5: 215 16% 60%;
+  --sidebar: 210 12% 7%;
+  --sidebar-foreground: 210 12% 88%;
+  --sidebar-primary: 182 50% 42%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 182 22% 14%;
+  --sidebar-accent-foreground: 182 48% 72%;
+  --sidebar-border: 210 10% 15%;
+  --sidebar-ring: 182 50% 42%;
 }
 
 @layer base {
   html {
-    font-family: 'IBM Plex Sans', 'Instrument Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'InterDigits', 'IBM Plex Sans', 'Instrument Sans', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -202,6 +395,38 @@ html.dark .moncabinet-map-shell .leaflet-control-attribution {
     background-color: var(--color-bg);
     color: var(--color-ink-primary);
     font-feature-settings: 'cv02' 0, 'lnum' 1;
+  }
+}
+
+@layer components {
+  .card-surface {
+    background-color: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px 0 rgba(24, 24, 27, 0.04);
+  }
+
+  .admin-main table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.875rem;
+  }
+
+  .admin-main thead th {
+    position: sticky;
+    top: 0;
+    background: hsl(var(--muted) / 0.55);
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-align: left;
+  }
+
+  .dark .admin-main thead th {
+    background: hsl(var(--muted) / 0.65);
+    color: hsl(var(--muted-foreground));
   }
 }
 
@@ -223,9 +448,17 @@ html.dark .moncabinet-map-shell .leaflet-control-attribution {
 }
 
 .font-mono {
-  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  font-family: 'InterDigits', 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums lining-nums;
   letter-spacing: -0.01em;
+}
+
+.recharts-text,
+.recharts-cartesian-axis-tick-value,
+.recharts-legend-item-text {
+  font-family: 'InterDigits', 'IBM Plex Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
 }
 
 /* Flat, calm button override replacing legacy 3D raised buttons */
@@ -294,6 +527,10 @@ html.dark .moncabinet-map-shell .leaflet-control-attribution {
     animation: none;
   }
 
+  .animate-fade-in {
+    animation: none !important;
+  }
+
   .raised-link-button__front {
     transition: none;
   }
@@ -311,5 +548,96 @@ html.dark .moncabinet-map-shell .leaflet-control-attribution {
   body {
     background: #ffffff !important;
     color: #17231F !important;
+  }
+}
+
+/* Dashboard independent scrollbars: hidden when idle, ultra-thin themed pill while scrolling */
+.dashboard-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.dashboard-scroll.is-scrolling {
+  scrollbar-color: hsl(var(--primary) / 0.48) transparent;
+}
+
+.dashboard-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.dashboard-scroll::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.dashboard-scroll::-webkit-scrollbar-track,
+.dashboard-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.dashboard-scroll::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+
+.dashboard-scroll.is-scrolling::-webkit-scrollbar-thumb {
+  background-color: hsl(var(--primary) / 0.48);
+}
+
+.dashboard-scroll.is-scrolling::-webkit-scrollbar-thumb:hover,
+.dashboard-scroll::-webkit-scrollbar-thumb:active {
+  background-color: hsl(var(--primary) / 0.8);
+}
+
+/* Minimal animated arrow toggle sitting on the divider seam */
+.sidebar-arrow-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 9999px;
+  cursor: pointer;
+  color: hsl(var(--muted-foreground));
+  background: hsl(var(--background));
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.sidebar-arrow-toggle:hover {
+  color: hsl(var(--primary));
+  border-color: hsl(var(--primary) / 0.5);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.sidebar-arrow-toggle:active {
+  transform: translateY(-50%) scale(0.92);
+}
+
+.sidebar-arrow-toggle:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.sidebar-arrow-toggle__icon {
+  width: 13px;
+  height: 13px;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sidebar-arrow-toggle[data-expanded='true'] .sidebar-arrow-toggle__icon {
+  transform: rotate(-180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-arrow-toggle,
+  .sidebar-arrow-toggle__icon {
+    transition: none;
   }
 }

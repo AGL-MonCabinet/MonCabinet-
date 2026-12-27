@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { Bookmark as BookmarkIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, ExternalLink, Search } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
@@ -55,7 +56,7 @@ export function SuperAdminEstablishmentsPage() {
 
       <div className="card-surface p-4">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted dark:text-dark-text-muted" />
           <input
             type="text"
             value={search}
@@ -80,7 +81,7 @@ export function SuperAdminEstablishmentsPage() {
         <div className="card-surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
+              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:text-dark-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
                 <tr>
                   <th className="px-4 py-3">Établissement</th>
                   <th className="px-4 py-3">Localisation</th>
@@ -95,32 +96,32 @@ export function SuperAdminEstablishmentsPage() {
                   <tr key={r.cabinetId} className="hover:bg-light-surface-2/40 dark:hover:bg-dark-surface-2/40">
                     <td className="px-4 py-3">
                       <p className="font-bold">{r.nom}</p>
-                      <p className="text-xs text-light-text-muted">
+                      <p className="text-xs text-light-text-muted dark:text-dark-text-muted">
                         {r.typeEtablissement} · {r.specialitePrincipale}
                       </p>
                     </td>
                     <td className="px-4 py-3 text-xs">
                       <p>{r.commune}</p>
-                      <p className="text-light-text-muted">{r.ville}</p>
+                      <p className="text-light-text-muted dark:text-dark-text-muted">{r.ville}</p>
                     </td>
                     <td className="px-4 py-3">
                       <DossierStatusBadge statut={r.dossierStatut} />
                       {r.numeroDossier && (
-                        <p className="mt-0.5 font-mono text-[11px] text-light-text-muted">{r.numeroDossier}</p>
+                        <p className="mt-0.5 font-mono text-[11px] text-light-text-muted dark:text-dark-text-muted">{r.numeroDossier}</p>
                       )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone="violet">{r.planNom}</Badge>
+                        <Badge variant="outline"><BookmarkIcon data-icon="inline-start" />{r.planNom}</Badge>
                         <AbonnementStatusBadge statut={r.abonnementStatut} />
                       </div>
-                      <p className="mt-0.5 text-[11px] text-light-text-muted">
+                      <p className="mt-0.5 text-[11px] text-light-text-muted dark:text-dark-text-muted">
                         Échéance {formatDateFr(r.dateEcheance)}
                       </p>
                     </td>
                     <td className="px-4 py-3 text-right font-mono text-xs">
                       <p>{r.nombrePraticiens} prat.</p>
-                      <p className="text-light-text-muted">{r.nombrePatients} pat.</p>
+                      <p className="text-light-text-muted dark:text-dark-text-muted">{r.nombrePatients} pat.</p>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link to={`/super-admin/etablissements/${r.cabinetId}`}>

@@ -4,18 +4,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarPlus, Search } from 'lucide-react';
 import { apiFetch, ApiClientError } from '../../lib/api';
 import { formatDateFr, formatTimeShort } from '../../lib/format';
-import { usePatientStore } from '../../stores/patientStore';
 import { PatientAdminDetail, RendezVous } from '../../types/api';
 import { RdvStatusBadge } from '../../components/ui/Badge';
 import { EmptyState, Skeleton } from '../../components/ui/DataFeedback';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 import { ConfirmDialog } from '../../components/ui/Modal';
 import { toast } from '../../stores/toastStore';
+import { SpotlightCard } from '../../components/patient/SpotlightCard';
 
 export const PatientAppointmentsPage: React.FC = () => {
   const [tab, setTab] = useState<'upcoming' | 'past' | 'canceled'>('upcoming');
   const [cancelTarget, setCancelTarget] = useState<RendezVous | null>(null);
   const queryClient = useQueryClient();
-  const addNotification = usePatientStore((s) => s.addNotification);
 
   const { data: detail, isLoading } = useQuery({
     queryKey: ['patient-space'],
@@ -26,14 +26,6 @@ export const PatientAppointmentsPage: React.FC = () => {
     mutationFn: (rdvId: number) => apiFetch(`/api/agenda/rendez-vous/${rdvId}/annuler`, { method: 'POST' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['patient-space'] });
-      if (cancelTarget) {
-        addNotification({
-          title: 'Rendez-vous annulé',
-          message: `Votre rendez-vous du ${formatDateFr(cancelTarget.dateRdv)} avec ${cancelTarget.praticienNomComplet} a été annulé.`,
-          category: 'rdv',
-          actionTo: '/patient/recherche',
-        });
-      }
       setCancelTarget(null);
       toast.success('Rendez-vous annulé', 'Le créneau a été libéré.');
     },
@@ -78,23 +70,26 @@ export const PatientAppointmentsPage: React.FC = () => {
       </div>
 
       {nextRdv && (
-        <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1B787B]" aria-hidden="true" />
-                <span className="font-medium text-zinc-900 dark:text-zinc-100">Prochain rendez-vous</span>
-                {detail.patient.rappelSmsActif && <span>· Rappel SMS actif</span>}
+        <SpotlightCard className="p-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="flex items-start gap-4">
+              <UserAvatar id={nextRdv.praticienId} name={nextRdv.praticienNomComplet} size="lg" />
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#1B787B] dark:bg-[#76dcb4]" aria-hidden="true" />
+                  <span className="font-medium text-zinc-900 dark:text-zinc-100">Prochain rendez-vous</span>
+                  {detail.patient.rappelSmsActif && <span>· Rappel SMS actif</span>}
+                </div>
+                <h2 className="font-headline text-xl font-semibold tabular-nums">
+                  {formatDateFr(nextRdv.dateRdv)} à {formatTimeShort(nextRdv.heureDebut)}
+                </h2>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  <Link to={`/patient/medecins/${nextRdv.praticienId}`} className="font-medium text-zinc-950 dark:text-zinc-100 hover:underline">
+                    {nextRdv.praticienNomComplet}
+                  </Link>{' '}
+                  · {nextRdv.praticienSpecialite} · {nextRdv.motifLibelle}
+                </p>
               </div>
-              <h2 className="font-headline text-xl font-semibold">
-                {formatDateFr(nextRdv.dateRdv)} à {formatTimeShort(nextRdv.heureDebut)}
-              </h2>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                <Link to={`/patient/medecins/${nextRdv.praticienId}`} className="font-medium text-zinc-950 dark:text-zinc-100 hover:underline">
-                  {nextRdv.praticienNomComplet}
-                </Link>{' '}
-                · {nextRdv.praticienSpecialite} · {nextRdv.motifLibelle}
-              </p>
             </div>
 
             <div className="flex items-center gap-2">
@@ -113,7 +108,7 @@ export const PatientAppointmentsPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </section>
+        </SpotlightCard>
       )}
 
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 space-y-4">
@@ -164,19 +159,22 @@ export const PatientAppointmentsPage: React.FC = () => {
           <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {visibleList.map((r) => (
               <div key={r.id} className="py-4 flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-0.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono text-sm font-semibold tabular-nums">
-                      {formatDateFr(r.dateRdv)} · {formatTimeShort(r.heureDebut)}
-                    </span>
-                    <RdvStatusBadge statut={r.statut} />
+                <div className="flex items-center gap-3 min-w-0">
+                  <UserAvatar id={r.praticienId} name={r.praticienNomComplet} size="md" />
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-mono text-sm font-semibold tabular-nums">
+                        {formatDateFr(r.dateRdv)} · {formatTimeShort(r.heureDebut)}
+                      </span>
+                      <RdvStatusBadge statut={r.statut} />
+                    </div>
+                    <p className="text-sm text-zinc-800 dark:text-zinc-200">
+                      <Link to={`/patient/medecins/${r.praticienId}`} className="font-medium hover:underline">
+                        {r.praticienNomComplet}
+                      </Link>{' '}
+                      <span className="text-zinc-500">· {r.praticienSpecialite} · {r.motifLibelle}</span>
+                    </p>
                   </div>
-                  <p className="text-sm text-zinc-800 dark:text-zinc-200">
-                    <Link to={`/patient/medecins/${r.praticienId}`} className="font-medium hover:underline">
-                      {r.praticienNomComplet}
-                    </Link>{' '}
-                    <span className="text-zinc-500">· {r.praticienSpecialite} · {r.motifLibelle}</span>
-                  </p>
                 </div>
 
                 <div className="flex items-center gap-2">

@@ -5,7 +5,6 @@ import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { apiFetch, ApiClientError } from '../../lib/api';
 import { formatDateFr, formatFcfa, formatTimeShort } from '../../lib/format';
 import { useAuthStore } from '../../stores/authStore';
-import { usePatientStore } from '../../stores/patientStore';
 import {
   CabinetPortal,
   CabinetSummary,
@@ -19,7 +18,6 @@ import { MedicalSlotPicker } from '../../components/patient/MedicalSlotPicker';
 export const PatientBookingPage: React.FC = () => {
   const [params] = useSearchParams();
   const user = useAuthStore((s) => s.user);
-  const addNotification = usePatientStore((s) => s.addNotification);
   const queryClient = useQueryClient();
 
   const initialCabinet = params.get('cabinet') || user?.cabinetSlug || 'horizon-abidjan';
@@ -129,12 +127,6 @@ export const PatientBookingPage: React.FC = () => {
       setConfirmation(result);
       queryClient.invalidateQueries({ queryKey: ['patient-space'] });
       queryClient.invalidateQueries({ queryKey: ['public-slots', cabinetSlug] });
-      addNotification({
-        title: 'Rendez-vous confirmé',
-        message: `${formatDateFr(selectedSlot.dateCreneau)} à ${formatTimeShort(selectedSlot.heureDebut)} avec ${activePractitioner?.nomComplet || 'votre praticien'}.`,
-        category: 'rdv',
-        actionTo: '/patient/rendez-vous',
-      });
       toast.success(
         'Rendez-vous confirmé',
         `${formatDateFr(selectedSlot.dateCreneau)} à ${formatTimeShort(selectedSlot.heureDebut)}`

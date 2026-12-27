@@ -1,5 +1,6 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Stethoscope, UserCheck } from 'lucide-react';
+import { BadgeCheck, Clock } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatFcfa } from '../../lib/format';
 import type { PraticienPublic, StaffAccount } from '../../types/api';
@@ -115,7 +116,7 @@ export function AdminDoctorsPage() {
                 <div>
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
-                      <Avatar name={p.nomComplet} size="md" />
+                      <Avatar id={account?.id ?? p.id} name={p.nomComplet} size="md" />
                       <div>
                         <h3 className="font-display text-base font-bold text-light-text-primary dark:text-dark-text-primary">
                           {p.nomComplet}
@@ -140,11 +141,12 @@ export function AdminDoctorsPage() {
                         {formatFcfa(p.tarifConsultationFcfa)}
                       </strong>
                     </p>
-                    {account && <p className="text-light-text-muted">{account.email}</p>}
+                    {account && <p className="text-light-text-muted dark:text-dark-text-muted">{account.email}</p>}
                   </div>
                 </div>
                 <div className="mt-4 flex items-center justify-between border-t border-light-border pt-3 dark:border-dark-border">
                   <Badge tone={account?.actif !== false ? 'success' : 'warning'}>
+  {account?.actif !== false ? <BadgeCheck data-icon="inline-start" /> : <Clock data-icon="inline-start" />}
                     <UserCheck className="mr-1 h-3 w-3" /> {account?.actif !== false ? 'Actif' : 'Suspendu'}
                   </Badge>
                 </div>
@@ -209,7 +211,7 @@ export function AdminDoctorsPage() {
               onChange={(e) => setForm({ ...form, password: e.target.value })}
             />
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-light-text-secondary">Couleur agenda</label>
+              <label className="mb-1.5 block text-xs font-semibold text-light-text-secondary dark:text-dark-text-secondary">Couleur agenda</label>
               <input
                 type="color"
                 value={form.couleurAgenda}

@@ -74,7 +74,7 @@ export const PatientFavoritesPage: React.FC = () => {
           {favDoctors.length > 0 && (
             <section className="space-y-4">
               <h2 className="text-base font-semibold">Médecins ({favDoctors.length})</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 auto-rows-fr">
                 {favDoctors.map((doc) => (
                   <PatientDoctorCard key={doc.id} doctor={doc} />
                 ))}
@@ -85,7 +85,7 @@ export const PatientFavoritesPage: React.FC = () => {
           {favClinics.length > 0 && (
             <section className="space-y-4">
               <h2 className="text-base font-semibold">Cliniques &amp; Cabinets ({favClinics.length})</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 auto-rows-fr">
                 {favClinics.map((cab) => (
                   <PatientClinicCard key={cab.slug} clinic={cab} />
                 ))}

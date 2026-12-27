@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { BadgeCheck, Ban, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { KeyRound, Plus, Shield, UserPlus } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import type { Role, StaffAccount } from '../../types/api';
@@ -181,7 +182,7 @@ export function PersonnelPage() {
         <div className="card-surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
+              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:text-dark-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
                 <tr>
                   <th className="px-4 py-3">Collaborateur</th>
                   <th className="px-4 py-3">Email & Tél</th>
@@ -195,7 +196,7 @@ export function PersonnelPage() {
                   <tr key={s.id} className="hover:bg-light-surface-2/40 dark:hover:bg-dark-surface-2/40">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <Avatar name={s.nomComplet} size="sm" />
+                        <Avatar id={s.id} name={s.nomComplet} size="sm" />
                         <div>
                           <p className="font-semibold">{s.nomComplet}</p>
                           {s.specialite && <p className="text-xs text-light-primary">{s.specialite}</p>}
@@ -204,19 +205,20 @@ export function PersonnelPage() {
                     </td>
                     <td className="px-4 py-3 text-xs">
                       <p>{s.email}</p>
-                      <p className="font-mono text-light-text-muted">{s.telephone}</p>
+                      <p className="font-mono text-light-text-muted dark:text-dark-text-muted">{s.telephone}</p>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {s.roles.map((r) => (
-                          <Badge key={r} tone={r === 'PRATICIEN' ? 'success' : r === 'RESPONSABLE' ? 'violet' : 'info'}>
+                          <Badge key={r} variant={r === 'PRATICIEN' ? 'success' : r === 'RESPONSABLE' ? 'secondary' : 'outline'}>
+  <ShieldCheck data-icon="inline-start" />
                             {r}
                           </Badge>
                         ))}
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge tone={s.actif ? 'success' : 'danger'}>{s.actif ? 'Actif' : 'Désactivé'}</Badge>
+                      <Badge variant={s.actif ? 'success' : 'destructive'}>{s.actif ? <BadgeCheck data-icon="inline-start" /> : <Ban data-icon="inline-start" />}{s.actif ? 'Actif' : 'Désactivé'}</Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-1.5">
@@ -284,7 +286,7 @@ export function PersonnelPage() {
           )}
 
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase text-light-text-muted">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase text-light-text-muted dark:text-dark-text-muted">
               <Shield className="h-3.5 w-3.5" /> Rôles applicatifs
             </p>
             <div className="grid gap-2 sm:grid-cols-2">

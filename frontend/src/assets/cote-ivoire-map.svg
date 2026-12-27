@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 110">
+  <defs>
+    <linearGradient id="ivory-coast-flag" x1="0" x2="1">
+      <stop offset="0%" stop-color="#F77F00" />
+      <stop offset="33.3%" stop-color="#F77F00" />
+      <stop offset="33.4%" stop-color="#FFFFFF" />
+      <stop offset="66.6%" stop-color="#FFFFFF" />
+      <stop offset="66.7%" stop-color="#009E60" />
+      <stop offset="100%" stop-color="#009E60" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M114.2 98.3 105.1 98.5 91.3 95 78.5 95.2 55 98.3 41.2 103.5 21.5 110 17.7 109.5 19.2 94.9 21.1 92.7 20.5 85.7 12.1 78.2 5.8 77 0 72.1 4.3 64.2 2.3 55.6 3.2 50.5 6.4 50.4 7.6 42.7 6 39.3 7.9 36.8 15.3 34.6 10.4 20.4 5.8 13.1 7.4 7 11.4 5.6 14 4 19.5 6.7 34.8 6.8 38.5 1.7 41.9 2 47.6 0 50.7 7.6 55.3 5.4 63.5 2.7 72.5 6.6 75.9 12.5 84.9 16.2 91.8 11.8 101.1 11.1 114.7 15.7 120 41 111.6 55.9 106.4 76 115.1 91.3 114.2 98.3Z"
+    fill="url(#ivory-coast-flag)"
+    stroke="#D4DED8"
+    stroke-width="1"
+    stroke-linejoin="round"
+  />
+  <circle cx="91" cy="92" r="3.2" fill="#087F73" stroke="#FFFFFF" stroke-width="1.5" />
+</svg>

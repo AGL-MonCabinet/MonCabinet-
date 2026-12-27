@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,17 @@ vi.mock('react-leaflet', () => {
   return {
     Circle: () => null,
     MapContainer: ({ children }: { children?: React.ReactNode }) => <div data-testid="map">{children}</div>,
-    Marker: passthrough,
+    Marker: ({
+      children,
+      eventHandlers,
+    }: {
+      children?: React.ReactNode;
+      eventHandlers?: { click?: () => void };
+    }) => (
+      <button type="button" data-testid="map-marker" onClick={() => eventHandlers?.click?.()}>
+        {children}
+      </button>
+    ),
     Popup: passthrough,
     TileLayer: () => null,
     useMap: () => ({ flyTo: vi.fn(), fitBounds: vi.fn(), setView: vi.fn() }),
@@ -78,8 +88,11 @@ describe('EstablishmentMapExplorer', () => {
     expect(await screen.findByRole('heading', { name: 'Établissements déjà inscrits' })).toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Nom, commune, spécialité…')).not.toBeInTheDocument();
     expect(screen.getByTestId('map')).toBeInTheDocument();
-    expect(await screen.findAllByText('Clinique Cocody')).not.toHaveLength(0);
-    expect(await screen.findAllByText('Laboratoire Plateau')).not.toHaveLength(0);
+    expect(await screen.findByText('2 établissements')).toBeInTheDocument();
+    const markers = await screen.findAllByTestId('map-marker');
+    expect(markers).toHaveLength(2);
+    fireEvent.click(markers[0]);
+    expect(await screen.findAllByText('Clinique Cocody')).toHaveLength(1);
     expect(apiFetchMock).toHaveBeenCalledWith('/api/public/establishments/map');
   });
 

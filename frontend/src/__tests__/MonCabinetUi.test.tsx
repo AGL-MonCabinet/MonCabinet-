@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import manifestRaw from '../../public/manifest.webmanifest?raw';
 import swContent from '../../public/sw.js?raw';
 import App from '../App';
+import { apiFetch } from '../lib/api';
+import type { CabinetSummary, Patient } from '../types/api';
 import { useAuthStore, DEMO_PATIENT_ACCESS_TOKEN } from '../stores/authStore';
 import { useThemeStore } from '../stores/themeStore';
 import { useNetworkStore } from '../stores/networkStore';
@@ -19,6 +21,39 @@ const renderAt = (route: string) => {
     </QueryClientProvider>
   );
 };
+
+describe('API de démonstration locale', () => {
+  it('simule les lectures, mutations et erreurs sans appeler le backend', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const cabinets = await apiFetch<CabinetSummary[]>('/api/public/cabinets');
+    expect(cabinets.length).toBeGreaterThan(0);
+
+    const created = await apiFetch<Patient>('/api/patients', {
+      method: 'POST',
+      body: JSON.stringify({
+        nom: 'Test',
+        prenom: 'Locale',
+        telephone: '+225 07 00 00 00 00',
+      }),
+    });
+    const patients = await apiFetch<{ content: Patient[] }>('/api/patients?size=100');
+    expect(patients.content.some((patient) => patient.id === created.id)).toBe(true);
+
+    await expect(
+      apiFetch('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: 'invalide@example.test',
+          password: 'incorrect',
+          cabinetSlug: 'horizon-abidjan',
+        }),
+      })
+    ).rejects.toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
 
 describe('MonCabinet Frontend Permissions, Theme & PWA', () => {
   beforeEach(() => {
@@ -212,17 +247,51 @@ describe('MonCabinet Frontend Permissions, Theme & PWA', () => {
 
     fireEvent.submit(form);
 
-    expect(await screen.findByRole('heading', { name: 'Bonjour, Awa Koné' })).toBeInTheDocument();
-    expect(screen.getByText("Cabinet Médical Les Palmiers — Synthèse temps réel de votre activité et file d'attente.")).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tableau de bord' })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Cabinet Médical Les Palmiers · Pilotage du cabinet/)
+    ).toBeInTheDocument();
     expect(screen.getByText('Fatou Bamba')).toBeInTheDocument();
     expect(screen.getByText(/Dr Moussa Traoré/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '7D' })).toHaveClass('bg-light-secondary');
-    expect(screen.getByRole('button', { name: 'Encaisser' })).toHaveClass('bg-accent-soft');
+    expect(screen.getByRole('tab', { name: '7 jours' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: 'Encaisser' })).toHaveClass('border-zinc-200');
     expect(await screen.findByRole('button', { name: 'Marquer arrivé' })).toBeInTheDocument();
     expect(localStorage.getItem('moncabinet-auth-v1')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Marquer arrivé' }));
     expect(await screen.findByText('Arrivé')).toBeInTheDocument();
+  });
+
+  it('permet de rechercher une route accessible depuis le header', async () => {
+    useAuthStore.getState().setSession({
+      accessToken: 'fake-jwt',
+      refreshToken: 'fake-rt',
+      expiresInMs: 900000,
+      user: {
+        id: 6,
+        cabinetId: 1,
+        cabinetSlug: 'horizon-abidjan',
+        cabinetNom: 'Cabinet Médical Horizon',
+        nom: 'Koffi',
+        prenom: 'Adjoua',
+        nomComplet: 'Adjoua Koffi',
+        email: 'secretaire@horizon.ci',
+        telephone: '+225 07 49 55 66 77',
+        roles: ['SECRETAIRE'],
+        praticienId: null,
+        patientId: null,
+      },
+    });
+
+    renderAt('/pro/aide');
+    const search = screen.getByRole('combobox', { name: 'Rechercher une page' });
+    fireEvent.change(search, { target: { value: 'dossiers' } });
+    expect(screen.queryByRole('button', { name: 'Accéder à Dossiers médicaux' })).not.toBeInTheDocument();
+    expect(screen.getByText('Aucune page trouvée.')).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'agenda' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accéder à Agenda' }));
+    expect(await screen.findByRole('heading', { name: /Agenda & File/ })).toBeInTheDocument();
   });
 
   it('redirige une réservation publique vers l’authentification patient et expose l’inscription patient', async () => {
@@ -356,6 +425,32 @@ describe('MonCabinet Frontend Permissions, Theme & PWA', () => {
     expect((await screen.findAllByText('Vérifications')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Établissements').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Abonnements').length).toBeGreaterThan(0);
+  });
+
+  it('respecte les paramètres plateforme pour suspendre les inscriptions cabinet', async () => {
+    await apiFetch('/api/super-admin/platform-settings', {
+      method: 'PUT',
+      body: JSON.stringify({
+        cabinetRegistrationEnabled: false,
+        supportEmail: 'assistance@moncabinet.ci',
+      }),
+    });
+
+    renderAt('/inscription-cabinet');
+    expect(await screen.findByText('Les inscriptions sont temporairement suspendues')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'assistance@moncabinet.ci' })).toHaveAttribute(
+      'href',
+      'mailto:assistance@moncabinet.ci'
+    );
+    expect(screen.queryByRole('region', { name: 'Formulaire d’inscription cabinet' })).not.toBeInTheDocument();
+
+    await apiFetch('/api/super-admin/platform-settings', {
+      method: 'PUT',
+      body: JSON.stringify({
+        cabinetRegistrationEnabled: true,
+        supportEmail: 'contact@moncabinet.ci',
+      }),
+    });
   });
 
   it('affiche l’accueil patient orienté recherche/découverte, le menu avatar complet et bloque l’accès au cabinet', async () => {

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Badge } from '../../components/ui/shadcn/badge';
 import { Link } from 'react-router-dom';
 import {
   Activity,
@@ -46,10 +47,10 @@ export const LandingPage: React.FC = () => {
       {/* Hero Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         <ScrollReveal className="lg:col-span-6 flex flex-col gap-6">
-          <span className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
-            <span className="w-2 h-2 rounded-full bg-brand-green" />
-            <span className="font-label text-label-md">Conçu pour les cabinets médicaux en Côte d&apos;Ivoire</span>
-          </span>
+          <Badge variant="success" className="self-start">
+            <ShieldCheck data-icon="inline-start" />
+            Conçu pour les cabinets médicaux en Côte d&apos;Ivoire
+          </Badge>
 
           <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface dark:text-dark-on-surface">
             Gérez votre cabinet médical simplement.

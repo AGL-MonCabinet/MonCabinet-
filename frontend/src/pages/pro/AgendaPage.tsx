@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { BadgeCheck, Globe, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   Calendar,
@@ -24,7 +25,7 @@ import type {
 } from '../../types/api';
 import { Badge, RdvStatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { EmptyState, ErrorState, Skeleton } from '../../components/ui/DataFeedback';
+import { Avatar, EmptyState, ErrorState, Skeleton } from '../../components/ui/DataFeedback';
 import { Input, Select, Textarea } from '../../components/ui/FormControls';
 import { Modal } from '../../components/ui/Modal';
 import { toast } from '../../components/ui/Toast';
@@ -254,7 +255,7 @@ export function AgendaPage() {
               type="button"
               onClick={() => setRangeDays(1)}
               className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-                rangeDays === 1 ? 'bg-light-primary text-white' : 'text-light-text-secondary'
+                rangeDays === 1 ? 'bg-light-primary text-white' : 'text-light-text-secondary dark:text-dark-text-secondary'
               }`}
             >
               Jour
@@ -263,7 +264,7 @@ export function AgendaPage() {
               type="button"
               onClick={() => setRangeDays(7)}
               className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-                rangeDays === 7 ? 'bg-light-primary text-white' : 'text-light-text-secondary'
+                rangeDays === 7 ? 'bg-light-primary text-white' : 'text-light-text-secondary dark:text-dark-text-secondary'
               }`}
             >
               7 jours
@@ -313,7 +314,7 @@ export function AgendaPage() {
               <h2 className="font-display text-base font-bold text-light-text-primary dark:text-dark-text-primary">
                 Rendez-vous ({rdvs.length})
               </h2>
-              <span className="text-xs text-light-text-muted">
+              <span className="text-xs text-light-text-muted dark:text-dark-text-muted">
                 Du {formatDateFr(startDate)} au {formatDateFr(endDate)}
               </span>
             </div>
@@ -337,21 +338,18 @@ export function AgendaPage() {
                 {rdvs.map((rdv) => (
                   <div key={rdv.id} className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
                     <div className="flex items-start gap-3">
-                      <div
-                        className="mt-1 h-10 w-1.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: rdv.praticienCouleur || '#1B787B' }}
-                      />
+                      <Avatar id={rdv.patientId} name={rdv.patientNomComplet} size="sm" />
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-bold text-light-primary dark:text-dark-primary">
                             {formatDateFr(rdv.dateRdv)} · {formatTimeShort(rdv.heureDebut)}
                           </span>
                           <RdvStatusBadge statut={rdv.statut} />
-                          <Badge tone="neutral">{rdv.source === 'EN_LIGNE' ? 'Portail' : 'Secrétariat'}</Badge>
+                          <Badge variant="outline">{rdv.source === 'EN_LIGNE' ? <Globe data-icon="inline-start" /> : <Users data-icon="inline-start" />}{rdv.source === 'EN_LIGNE' ? 'Portail' : 'Secrétariat'}</Badge>
                         </div>
                         <p className="mt-1 text-sm font-bold text-light-text-primary dark:text-dark-text-primary">
                           {rdv.patientNomComplet}{' '}
-                          <span className="font-mono text-xs font-normal text-light-text-muted">
+                          <span className="font-mono text-xs font-normal text-light-text-muted dark:text-dark-text-muted">
                             {rdv.patientTelephone}
                           </span>
                         </p>
@@ -455,7 +453,8 @@ export function AgendaPage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <Badge tone={slot.placesRestantes > 0 ? 'success' : 'warning'}>
+                    <Badge variant={slot.placesRestantes > 0 ? 'success' : 'warning'}>
+  {slot.placesRestantes > 0 ? <BadgeCheck data-icon="inline-start" /> : <Clock data-icon="inline-start" />}
                       {slot.placesReservees}/{slot.quota}
                     </Badge>
                     {canManageAgenda && (
@@ -480,7 +479,7 @@ export function AgendaPage() {
                 </div>
               ))}
               {creneaux.length === 0 && (
-                <div className="flex items-center gap-2 py-8 text-xs text-light-text-muted">
+                <div className="flex items-center gap-2 py-8 text-xs text-light-text-muted dark:text-dark-text-muted">
                   <Clock className="h-4 w-4" /> Aucun créneau généré sur cette période.
                 </div>
               )}

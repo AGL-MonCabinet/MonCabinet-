@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import cabinetDashboardPreview from '../../assets/cabinet-dashboard-preview.png';
+import coteIvoireMap from '../../assets/cote-ivoire-map.svg';
 import legalStatusPhoto from '../../assets/pexels-6097756.jpg';
 import officialDocumentsPhoto from '../../assets/pexels-6097797.jpg';
 import confidentialityPhoto from '../../assets/pexels-4989174.jpg';
 import activationPhoto from '../../assets/pexels-6303655.jpg';
-import { ArrowRight, Check, Smartphone, WifiOff } from 'lucide-react';
+import mtnMomoLogo from '../../assets/payment-mtn-momo.png';
+import orangeMoneyLogo from '../../assets/payment-orange.svg';
+import waveLogo from '../../assets/payment-wave.png';
+import { ArrowRight, BadgeCheck, Bookmark, Check, MapPin, ShieldCheck, Smartphone, WalletCards, WifiOff } from 'lucide-react';
+import { Badge } from '../../components/ui/shadcn/badge';
 import FlipCard from '../../components/ui/FlipCard';
 import PixelCard from '../../components/ui/PixelCard';
 import StatusMark from '../../components/ui/StatusMark';
@@ -14,8 +19,6 @@ import { ClinicRoleShowcase } from '../../components/public/ClinicRoleShowcase';
 import { ClinicOnboardingSteps } from '../../components/public/ClinicOnboardingSteps';
 import { FaqAccordion, type FaqItem } from '../../components/public/FaqAccordion';
 import { ScrollReveal } from '../../components/ui/ScrollReveal';
-
-const PAYMENT_METHODS = ['Espèces', 'Wave', 'Orange Money', 'MTN MoMo', 'Carte bancaire'];
 
 const CLINIC_FAQ: FaqItem[] = [
   {
@@ -80,7 +83,7 @@ const CardBackground: React.FC<CardBackgroundProps> = ({ src, objectPosition = '
 export const LandingClinicsPage: React.FC = () => (
   <div>
     {/* Hero Cabinets */}
-    <section className="relative isolate overflow-hidden bg-slate-950 py-14 lg:py-20">
+    <section className="relative isolate flex min-h-[500px] items-center overflow-hidden bg-slate-950 py-14 lg:min-h-[620px] lg:py-20">
       <video
         autoPlay
         muted
@@ -88,6 +91,7 @@ export const LandingClinicsPage: React.FC = () => (
         playsInline
         aria-hidden="true"
         tabIndex={-1}
+        poster={activationPhoto}
         preload="metadata"
         className="absolute inset-0 h-full w-full object-cover"
       >
@@ -98,20 +102,13 @@ export const LandingClinicsPage: React.FC = () => (
       </video>
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/55 to-slate-950/35"
+        className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/60 to-slate-950/40"
       />
-      <ScrollReveal className="relative z-10 mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12">
+      <ScrollReveal className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12">
         <div className="flex flex-col items-center gap-6 text-center lg:col-span-6 lg:col-start-4">
-          <span className="self-center rounded-full border border-white/20 bg-white/10 px-3 py-1 font-label text-label-sm text-white/90 backdrop-blur-sm">
-            Logiciel de gestion pour cabinets de 1 à 5 praticiens
-          </span>
           <h1 className="font-display text-display-lg-mobile text-white lg:text-display-lg">
             Gérez votre cabinet médical en toute simplicité
           </h1>
-          <p className="mx-auto max-w-xl font-body text-body-lg text-white/80">
-            Organisez vos rendez-vous et retrouvez facilement les dossiers de vos patients depuis un seul espace.
-            MonCabinet accompagne les cabinets médicaux et les cliniques de proximité en Côte d’Ivoire.
-          </p>
           <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
             <Link
               to="/inscription-cabinet"
@@ -196,33 +193,79 @@ export const LandingClinicsPage: React.FC = () => (
     </section>
 
     {/* Paiements & compatibilité terrain */}
-    <section className="border-t border-light-outline-variant bg-light-surface-container-low py-10 dark:border-dark-outline-variant dark:bg-dark-surface-container-low">
-      <ScrollReveal className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <p className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Modes d&apos;encaissement pris en charge
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {PAYMENT_METHODS.map((method) => (
-              <span
-                key={method}
-                className="rounded-lg border border-light-outline-variant bg-light-surface px-3 py-1.5 font-mono text-label-sm text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface"
-              >
-                {method}
-              </span>
+    <section
+      aria-labelledby="payment-heading"
+      className="border-t border-light-outline-variant bg-light-surface-container-low py-14 dark:border-dark-outline-variant dark:bg-dark-surface-container-low lg:py-16"
+    >
+      <ScrollReveal className="mx-auto grid max-w-7xl grid-cols-1 items-stretch gap-5 px-4 sm:px-6 lg:grid-cols-2 lg:gap-6">
+        <article className="relative flex flex-col overflow-hidden rounded-3xl border border-teal-100 bg-gradient-to-br from-white via-teal-50/60 to-white p-5 shadow-card dark:border-dark-outline-variant dark:from-dark-surface-container dark:via-dark-primary-container dark:to-dark-surface-container sm:p-7">
+          <div className="flex flex-1 items-center justify-between gap-3 sm:gap-5">
+            <div className="min-w-0">
+              <Badge variant="success">
+                <MapPin data-icon="inline-start" />
+                Ancré en Côte d&apos;Ivoire
+              </Badge>
+              <h2 className="mt-3 font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                Pensé pour le terrain
+              </h2>
+              <p className="mt-2 max-w-sm font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Une gestion adaptée aux cabinets et aux moyens de paiement locaux.
+              </p>
+            </div>
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl border border-teal-100 bg-white/80 p-2 shadow-subtle dark:border-dark-outline-variant dark:bg-dark-surface-container sm:h-32 sm:w-32">
+              <img
+                src={coteIvoireMap}
+                alt="Carte de la Côte d’Ivoire avec Abidjan indiqué"
+                className="h-full w-full object-contain"
+              />
+            </div>
+          </div>
+          <div className="mt-6 grid grid-cols-1 gap-2 border-t border-teal-100 pt-4 dark:border-dark-outline-variant sm:grid-cols-2">
+            {[
+              { icon: Smartphone, label: 'PC et tablette', detail: 'Application installable (PWA)' },
+              { icon: WifiOff, label: 'État du réseau', detail: 'Détection intégrée' },
+            ].map(({ icon: Icon, label, detail }) => (
+              <div key={label} className="flex items-center gap-3 rounded-2xl border border-teal-100/80 bg-white/70 p-3 dark:border-dark-outline-variant dark:bg-dark-surface-container">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-800 dark:bg-dark-primary-container dark:text-dark-on-primary-container">
+                  <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{label}</p>
+                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{detail}</p>
+                </div>
+              </div>
             ))}
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <span className="inline-flex items-center gap-2">
-            <Smartphone className="h-4 w-4 text-light-primary dark:text-dark-primary" strokeWidth={1.75} aria-hidden="true" />
-            Installable sur PC et tablette (PWA)
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <WifiOff className="h-4 w-4 text-light-primary dark:text-dark-primary" strokeWidth={1.75} aria-hidden="true" />
-            Détection réseau intégrée
-          </span>
-        </div>
+        </article>
+
+        <article className="flex flex-col rounded-3xl border border-light-outline-variant bg-light-surface p-5 shadow-card dark:border-dark-outline-variant dark:bg-dark-surface-container sm:p-7">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container">
+              <WalletCards className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <h2 id="payment-heading" className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+              Paiements mobiles
+            </h2>
+          </div>
+          <div className="mt-5 grid flex-1 grid-cols-3 gap-2 sm:gap-3">
+            {[
+              { name: 'Wave', logo: waveLogo, imageClass: 'h-10 w-full max-w-[96px]' },
+              { name: 'Orange Money', logo: orangeMoneyLogo, imageClass: 'h-12 w-12' },
+              { name: 'MTN MoMo', logo: mtnMomoLogo, imageClass: 'h-12 w-12' },
+            ].map(({ name, logo, imageClass }) => (
+              <div
+                key={name}
+                className="flex min-h-24 flex-col items-center justify-center gap-3 rounded-2xl border border-light-outline-variant bg-white p-2 text-center shadow-subtle dark:border-dark-outline-variant dark:bg-dark-surface-container-high sm:p-3"
+              >
+                <img src={logo} alt="" aria-hidden="true" className={`${imageClass} object-contain`} />
+                <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">{name}</span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 border-t border-light-outline-variant pt-4 font-body text-body-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:text-dark-on-surface-variant">
+            Espèces et carte bancaire également gérées.
+          </p>
+        </article>
       </ScrollReveal>
     </section>
 
@@ -320,10 +363,10 @@ export const LandingClinicsPage: React.FC = () => (
     >
       <ScrollReveal className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="mx-auto flex max-w-3xl flex-col items-center gap-4 text-center">
-          <span className="inline-flex items-center gap-2 rounded-full bg-light-primary-container px-3 py-1 font-label text-label-sm text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container">
-            <span className="h-1.5 w-1.5 rounded-full bg-brand-green" />
+          <Badge variant="success">
+            <ShieldCheck data-icon="inline-start" />
             Deux rythmes, une même formule
-          </span>
+          </Badge>
           <h2 id="subscription-heading" className="font-headline text-headline-lg sm:text-display-sm">
             Choisissez le rythme qui vous convient.
           </h2>
@@ -356,9 +399,10 @@ export const LandingClinicsPage: React.FC = () => (
             <article className="flex h-full min-h-[480px] w-full flex-col p-6 text-slate-100 sm:p-8">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-headline text-headline-sm text-white">Abonnement mensuel</h3>
-                <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-label text-xs text-slate-200">
+                <Badge variant="secondary" className="border-white/15 bg-white/10 text-slate-100">
+                  <Bookmark data-icon="inline-start" />
                   Flexible
-                </span>
+                </Badge>
               </div>
               <p className="mt-2 font-body text-body-sm text-slate-300">
                 Pour répartir votre budget mois après mois.
@@ -396,7 +440,7 @@ export const LandingClinicsPage: React.FC = () => (
               </ul>
               <div className="mt-auto pt-8">
                 <Link
-                  to="/inscription-cabinet"
+                  to="/inscription-cabinet?plan=mensuel"
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/10 px-5 py-3 text-center font-label text-label-lg text-white transition-colors hover:bg-white/15"
                 >
                   Démarrer mes 30 jours d&apos;essai
@@ -433,9 +477,10 @@ export const LandingClinicsPage: React.FC = () => (
               <article className="flex h-full min-h-[480px] w-full flex-col p-6 text-slate-100 sm:p-8">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-headline text-headline-sm text-white">Abonnement annuel</h3>
-                  <span className="shrink-0 rounded-full bg-brand-violet/30 px-2.5 py-0.5 font-mono text-xs font-medium text-violet-200">
+                  <Badge variant="success" className="border-teal-400/30 bg-teal-500/20 text-teal-100 font-mono">
+                    <BadgeCheck data-icon="inline-start" />
                     -2,8%
-                  </span>
+                  </Badge>
                 </div>
                 <p className="mt-2 font-body text-body-sm text-slate-300">
                   Pour régler votre abonnement en une fois pour l&apos;année.
@@ -473,7 +518,7 @@ export const LandingClinicsPage: React.FC = () => (
                 </ul>
                 <div className="mt-auto pt-8">
                   <Link
-                    to="/inscription-cabinet"
+                    to="/inscription-cabinet?plan=annuel"
                     className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-violet px-5 py-3 text-center font-label text-label-lg text-white transition-colors hover:bg-[#4b31bf] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-violet"
                   >
                     Démarrer mes 30 jours d&apos;essai

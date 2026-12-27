@@ -1,10 +1,13 @@
-﻿import { useEffect, useState } from 'react';
+import { BadgeCheck, Bookmark as BookmarkIcon, XCircle } from 'lucide-react';
+import { Spinner } from '../../components/ui/shadcn/spinner';
+import { useEffect, useState } from 'react';
 import { CreditCard } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatDateTimeFr, formatFcfa } from '../../lib/format';
 import type { PlatformPayment } from '../../types/api';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/DataFeedback';
+import { PaymentProviderIcon } from '../../components/ui/PaymentProviderIcon';
 
 export function SuperAdminPaymentsPage() {
   const [payments, setPayments] = useState<PlatformPayment[]>([]);
@@ -44,7 +47,7 @@ export function SuperAdminPaymentsPage() {
           </p>
         </div>
         <div className="rounded-xl bg-light-primary/10 px-4 py-2 text-right dark:bg-dark-primary/15">
-          <p className="text-[11px] uppercase text-light-text-muted">Revenus validés</p>
+          <p className="text-[11px] uppercase text-light-text-muted dark:text-dark-text-muted">Revenus validés</p>
           <p className="font-mono text-lg font-semibold text-light-primary dark:text-dark-primary">
             {formatFcfa(totalValidated)}
           </p>
@@ -65,7 +68,7 @@ export function SuperAdminPaymentsPage() {
         <div className="card-surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
+              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:text-dark-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
                 <tr>
                   <th className="px-4 py-3">Référence</th>
                   <th className="px-4 py-3">Établissement</th>
@@ -79,22 +82,34 @@ export function SuperAdminPaymentsPage() {
               <tbody className="divide-y divide-light-border dark:divide-dark-border">
                 {payments.map((p) => (
                   <tr key={p.id} className="hover:bg-light-surface-2/40 dark:hover:bg-dark-surface-2/40">
-                    <td className="px-4 py-3 font-mono text-xs font-bold text-brand-violet">{p.reference}</td>
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{p.reference}</td>
                     <td className="px-4 py-3 font-semibold">{p.etablissementNom}</td>
                     <td className="px-4 py-3">
-                      <Badge tone="info">{p.planNom}</Badge>
+                      <Badge variant="outline"><BookmarkIcon data-icon="inline-start" />{p.planNom}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-xs">{p.moyenPaiement}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-light-text-muted">
+                    <td className="px-4 py-3 text-xs">
+                      <span className="inline-flex items-center gap-2 font-medium">
+                        <PaymentProviderIcon mode={p.moyenPaiement} size="sm" />
+                        <span>{p.moyenPaiement}</span>
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-light-text-muted dark:text-dark-text-muted">
                       {formatDateTimeFr(p.dateTransaction)}
                     </td>
                     <td className="px-4 py-3 text-right font-mono font-bold">{formatFcfa(p.montantFcfa)}</td>
                     <td className="px-4 py-3">
                       <Badge
-                        tone={
-                          p.statut === 'VALIDE' ? 'success' : p.statut === 'EN_ATTENTE' ? 'warning' : 'danger'
+                        variant={
+                          p.statut === 'VALIDE' ? 'success' : p.statut === 'EN_ATTENTE' ? 'warning' : 'destructive'
                         }
                       >
+                        {p.statut === 'VALIDE' ? (
+                          <BadgeCheck data-icon="inline-start" />
+                        ) : p.statut === 'EN_ATTENTE' ? (
+                          <Spinner data-icon="inline-start" />
+                        ) : (
+                          <XCircle data-icon="inline-start" />
+                        )}
                         {p.statut}
                       </Badge>
                     </td>

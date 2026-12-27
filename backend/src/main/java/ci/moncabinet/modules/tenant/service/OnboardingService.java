@@ -8,6 +8,8 @@ import ci.moncabinet.modules.auth.domain.Role;
 import ci.moncabinet.modules.auth.domain.Utilisateur;
 import ci.moncabinet.modules.auth.repository.UtilisateurRepository;
 import ci.moncabinet.modules.auth.service.AuthService;
+import ci.moncabinet.modules.notification.service.AppNotificationService;
+import ci.moncabinet.modules.superadmin.service.PlatformSettingsService;
 import ci.moncabinet.modules.tenant.domain.*;
 import ci.moncabinet.modules.tenant.dto.OnboardingDtos.*;
 import ci.moncabinet.modules.tenant.repository.*;
@@ -16,7 +18,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -24,12 +30,13 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class OnboardingService {
 
     private static final ZoneId ABIDJAN = ZoneId.of("Africa/Abidjan");
+    private static final String DOSSIER_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     public static final String PENDING_PASSWORD_HASH = "{PENDING_CABINET_ACTIVATION}";
 
     private final CabinetRepository cabinetRepository;
@@ -41,6 +48,9 @@ public class OnboardingService {
     private final MotifConsultationRepository motifRepository;
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
+    private final AppNotificationService notificationService;
+    private final PlatformSettingsService platformSettingsService;
+    private final OnboardingDocumentStorageService documentStorageService;
 
     public OnboardingService(
             CabinetRepository cabinetRepository,
@@ -51,7 +61,10 @@ public class OnboardingService {
             CabinetDossierHistoryRepository historyRepository,
             MotifConsultationRepository motifRepository,
             PasswordEncoder passwordEncoder,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            AppNotificationService notificationService,
+            PlatformSettingsService platformSettingsService,
+            OnboardingDocumentStorageService documentStorageService
     ) {
         this.cabinetRepository = cabinetRepository;
         this.abonnementRepository = abonnementRepository;
@@ -62,10 +75,14 @@ public class OnboardingService {
         this.motifRepository = motifRepository;
         this.passwordEncoder = passwordEncoder;
         this.objectMapper = objectMapper;
+        this.notificationService = notificationService;
+        this.platformSettingsService = platformSettingsService;
+        this.documentStorageService = documentStorageService;
     }
 
     @Transactional
     public CabinetDossierDetailDto registerCabinet(CabinetRegistrationRequest req) {
+        platformSettingsService.requireCabinetRegistrationEnabled();
         if (req.documents() != null && !req.documents().isEmpty()) {
             throw new BusinessException(
                     "DOCUMENT_UPLOAD_UNAVAILABLE",
@@ -74,6 +91,13 @@ public class OnboardingService {
         }
         if (!utilisateurRepository.findAllByEmailIgnoreCase(req.responsableEmail().trim()).isEmpty()) {
             throw new BusinessException("EMAIL_EXISTS", "Un compte utilisateur avec cette adresse e-mail existe déjà.");
+        }
+
+        if ((req.latitude() == null) != (req.longitude() == null)) {
+            throw new BusinessException(
+                    "COORDINATES_INCOMPLETE",
+                    "La latitude et la longitude doivent être renseignées ensemble."
+            );
         }
 
         String slug = generateUniqueSlug(req.cabinetNom());
@@ -88,9 +112,13 @@ public class OnboardingService {
         cabinet.setAdresse(req.adresse().trim());
         cabinet.setCommune(req.commune().trim());
         cabinet.setVille(req.ville().trim());
+        cabinet.setLatitude(req.latitude());
+        cabinet.setLongitude(req.longitude());
         cabinet.setTelephone(AuthService.normalizePhone(req.telephonePro()));
         cabinet.setEmail(req.emailPro().trim().toLowerCase());
-        cabinet.setHoraires("Lun - Sam • 07:30 - 19:00");
+        cabinet.setHoraires(req.horaires() != null && !req.horaires().isBlank()
+                ? req.horaires().trim()
+                : "Lun - Sam • 07:30 - 19:00");
         cabinet.setResponsableMedicoLegal(req.responsableMedicoLegal());
         cabinet.setDateCreationEtablissement(req.dateCreationEtablissement());
         cabinet.setActif(false); // Activated upon Super Admin approval
@@ -142,6 +170,12 @@ public class OnboardingService {
         dossier.setPromoteurTelephone(req.promoteurTelephone() != null ? req.promoteurTelephone() : resp.getTelephone());
         dossier.setPromoteurEmail(resp.getEmail());
         dossier.setPromoteurCni(req.promoteurCni());
+        dossier.setNumeroOrdre(req.numeroOrdre() != null && !req.numeroOrdre().isBlank()
+                ? req.numeroOrdre().trim()
+                : null);
+        boolean cguAccepted = Boolean.TRUE.equals(req.cguAcceptees());
+        dossier.setCguAcceptees(cguAccepted);
+        dossier.setCguAccepteesLe(cguAccepted ? Instant.now() : null);
         dossier.setDateSoumission(Instant.now());
         dossier = dossierRepository.save(dossier);
 
@@ -167,14 +201,82 @@ public class OnboardingService {
         h.setDateEvenement(Instant.now());
         historyRepository.save(h);
 
-        return toDetailDto(dossierRepository.findById(dossier.getId()).orElseThrow());
+        notificationService.notifyPlatformAdmins(
+                "Nouvelle demande de cabinet",
+                req.cabinetNom().trim() + " a soumis une demande d'inscription.",
+                "/super-admin/verifications"
+        );
+
+        return toDetailDto(dossierRepository.findById(dossier.getId()).orElseThrow(), true);
     }
 
     @Transactional(readOnly = true)
     public CabinetDossierDetailDto getDossierTracking(String numeroDossier) {
         CabinetDossier dossier = dossierRepository.findDetailedByNumeroDossier(numeroDossier.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier introuvable : " + numeroDossier));
-        return toDetailDto(dossier);
+        return toDetailDto(dossier, true);
+    }
+
+    @Transactional
+    public CabinetDossierDetailDto uploadDocument(String numeroDossier, Long docId, MultipartFile file) {
+        CabinetDossier dossier = dossierRepository.findDetailedByNumeroDossier(numeroDossier.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("Dossier introuvable : " + numeroDossier));
+        if (dossier.getStatut() == StatutDossierCabinet.APPROUVE
+                || dossier.getStatut() == StatutDossierCabinet.REJETE
+                || dossier.getStatut() == StatutDossierCabinet.SUSPENDU) {
+            throw new BusinessException("DOSSIER_LOCKED", "Les pièces ne peuvent plus être modifiées pour ce statut de dossier.");
+        }
+
+        CabinetDocument doc = documentRepository.findById(docId)
+                .filter(d -> d.getDossier().getId().equals(dossier.getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Pièce justificative introuvable."));
+
+        if (doc.getStatut() == StatutDocumentDossier.VALIDE) {
+            throw new BusinessException("DOCUMENT_ALREADY_VALIDATED", "Cette pièce a déjà été validée.");
+        }
+
+        OnboardingDocumentStorageService.StoredDocument stored = documentStorageService.store(dossier.getId(), file);
+        doc.setNomFichier(stored.originalFilename());
+        doc.setStoragePath(stored.storagePath());
+        doc.setContentType(stored.contentType());
+        doc.setTailleOctets(stored.sizeBytes());
+        doc.setTailleLabel(stored.sizeLabel());
+        doc.setStatut(StatutDocumentDossier.DEPOSE);
+        doc.setCommentaire(null);
+        documentRepository.save(doc);
+
+        CabinetDossierHistory h = new CabinetDossierHistory();
+        h.setDossier(dossier);
+        h.setEvenement("Pièce déposée : " + doc.getLibelle());
+        h.setAuteur(dossier.getPromoteurNom() != null ? dossier.getPromoteurNom() : "Promoteur");
+        h.setDetails(stored.originalFilename() + " (" + stored.sizeLabel() + ")");
+        h.setDateEvenement(Instant.now());
+        historyRepository.save(h);
+
+        List<CabinetDocument> allDocs = documentRepository.findByDossierIdOrderByIdAsc(dossier.getId());
+        boolean allProvided = allDocs.stream()
+                .allMatch(d -> d.getStatut() == StatutDocumentDossier.DEPOSE || d.getStatut() == StatutDocumentDossier.VALIDE);
+        if (allProvided) {
+            if (dossier.getStatut() == StatutDossierCabinet.DOCUMENTS_MANQUANTS) {
+                dossier.setStatut(StatutDossierCabinet.SOUMIS);
+                dossierRepository.save(dossier);
+                notificationService.notifyPlatformAdmins(
+                        "Dossier complet soumis",
+                        dossier.getCabinet().getNom() + " a déposé toutes les pièces justificatives.",
+                        "/super-admin/verifications"
+                );
+            } else if (dossier.getStatut() == StatutDossierCabinet.COMPLEMENT_DEMANDE) {
+                dossier.setStatut(StatutDossierCabinet.EN_VERIFICATION);
+                dossierRepository.save(dossier);
+                notificationService.notifyPlatformAdmins(
+                        "Complément de dossier reçu",
+                        dossier.getCabinet().getNom() + " a transmis les pièces complémentaires.",
+                        "/super-admin/verifications"
+                );
+            }
+        }
+
+        return toDetailDto(dossierRepository.findById(dossier.getId()).orElseThrow(), true);
     }
 
     @Transactional
@@ -183,6 +285,18 @@ public class OnboardingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier introuvable."));
         if (dossier.getStatut() != StatutDossierCabinet.APPROUVE) {
             throw new BusinessException("DOSSIER_NOT_APPROVED", "La création du mot de passe est disponible uniquement après approbation du dossier.");
+        }
+
+        if (dossier.getActivationToken() != null
+                && req.activationToken() != null
+                && !req.activationToken().isBlank()) {
+            boolean matches = MessageDigest.isEqual(
+                    dossier.getActivationToken().getBytes(StandardCharsets.UTF_8),
+                    req.activationToken().trim().getBytes(StandardCharsets.UTF_8)
+            );
+            if (!matches) {
+                throw new BusinessException("INVALID_ACTIVATION_TOKEN", "Le jeton d'activation fourni est invalide.");
+            }
         }
 
         String email = req.email().trim().toLowerCase();
@@ -201,9 +315,11 @@ public class OnboardingService {
         responsible.setPasswordHash(passwordEncoder.encode(req.password()));
         responsible.setActif(true);
         utilisateurRepository.save(responsible);
+        dossier.setActivationToken(null);
+        dossierRepository.save(dossier);
         dossier.getCabinet().setActif(true);
         cabinetRepository.save(dossier.getCabinet());
-        return toDetailDto(dossier);
+        return toDetailDto(dossier, true);
     }
 
     @Transactional(readOnly = true)
@@ -253,6 +369,10 @@ public class OnboardingService {
     }
 
     public CabinetDossierDetailDto toDetailDto(CabinetDossier d) {
+        return toDetailDto(d, false);
+    }
+
+    public CabinetDossierDetailDto toDetailDto(CabinetDossier d, boolean maskSensitive) {
         Cabinet c = d.getCabinet();
         boolean passwordAccountActivated = d.getPromoteurEmail() != null
                 && utilisateurRepository
@@ -262,7 +382,9 @@ public class OnboardingService {
         List<CabinetDocumentDto> docs = documentRepository.findByDossierIdOrderByIdAsc(d.getId()).stream()
                 .map(doc -> new CabinetDocumentDto(
                         doc.getId(), doc.getCodeType(), doc.getLibelle(), doc.getDescription(),
-                        doc.getNomFichier(), doc.getTailleLabel(), doc.getStatut(), doc.getCommentaire()
+                        doc.getNomFichier(), doc.getTailleLabel(), doc.getContentType(),
+                        doc.getStoragePath() != null && !doc.getStoragePath().isBlank(),
+                        doc.getStatut(), doc.getCommentaire()
                 )).toList();
 
         List<CabinetDossierHistoryDto> hist = historyRepository.findByDossierIdOrderByDateEvenementDesc(d.getId()).stream()
@@ -272,12 +394,46 @@ public class OnboardingService {
 
         return new CabinetDossierDetailDto(
                 d.getId(), c.getId(), c.getSlug(), c.getNom(), c.getTypeEtablissement(), c.getSpecialitePrincipale(),
-                c.getAdresse(), c.getCommune(), c.getVille(), c.getTelephone(), c.getEmail(), c.getResponsableMedicoLegal(),
+                c.getAdresse(), c.getCommune(), c.getVille(),
+                maskSensitive ? maskPhone(c.getTelephone()) : c.getTelephone(),
+                maskSensitive ? maskEmail(c.getEmail()) : c.getEmail(),
+                c.getHoraires(),
+                c.getDateCreationEtablissement(),
+                c.getResponsableMedicoLegal(),
                 d.getNumeroDossier(), d.getStatut(), d.getTypePromoteur(), d.getRaisonSociale(), d.getFormeJuridique(),
-                d.getNumeroRccm(), d.getNumeroDfe(), d.getRepresentantLegal(), d.getPromoteurNom(), d.getPromoteurTelephone(),
-                d.getPromoteurEmail(), d.getPromoteurCni(), passwordAccountActivated, d.getMotifDecision(), d.getVerifiePar(),
+                maskSensitive ? maskId(d.getNumeroRccm()) : d.getNumeroRccm(),
+                maskSensitive ? maskId(d.getNumeroDfe()) : d.getNumeroDfe(),
+                d.getRepresentantLegal(), d.getPromoteurNom(),
+                maskSensitive ? maskPhone(d.getPromoteurTelephone()) : d.getPromoteurTelephone(),
+                maskSensitive ? maskEmail(d.getPromoteurEmail()) : d.getPromoteurEmail(),
+                maskSensitive ? maskId(d.getPromoteurCni()) : d.getPromoteurCni(),
+                d.getNumeroOrdre(),
+                d.isCguAcceptees(),
+                d.getCguAccepteesLe(),
+                passwordAccountActivated, d.getMotifDecision(), d.getVerifiePar(),
                 d.getDateSoumission(), d.getDateDecision(), docs, hist
         );
+    }
+
+    private String maskEmail(String email) {
+        if (email == null || email.isBlank() || !email.contains("@")) return email;
+        String[] parts = email.split("@", 2);
+        String local = parts[0];
+        String maskedLocal = local.length() <= 2
+                ? local.charAt(0) + "***"
+                : local.substring(0, 2) + "***";
+        return maskedLocal + "@" + parts[1];
+    }
+
+    private String maskPhone(String phone) {
+        if (phone == null || phone.length() < 6) return phone;
+        return phone.substring(0, 4) + "••••" + phone.substring(phone.length() - 2);
+    }
+
+    private String maskId(String value) {
+        if (value == null || value.isBlank()) return value;
+        if (value.length() <= 4) return "••••";
+        return "••••" + value.substring(value.length() - 4);
     }
 
     private OnboardingChecklistDto toChecklistDto(Cabinet c) {
@@ -334,11 +490,26 @@ public class OnboardingService {
     }
 
     private String nextDossierNumber() {
-        int rand = ThreadLocalRandom.current().nextInt(1000, 9999);
-        String candidate = "MC-CI-2026-" + rand;
+        String candidate = generateDossierCode();
         while (dossierRepository.findByNumeroDossierIgnoreCase(candidate).isPresent()) {
-            candidate = "MC-CI-2026-" + ThreadLocalRandom.current().nextInt(1000, 9999);
+            candidate = generateDossierCode();
         }
         return candidate;
+    }
+
+    private String generateDossierCode() {
+        StringBuilder sb = new StringBuilder("MC-CI-2026-");
+        for (int i = 0; i < 8; i++) {
+            sb.append(DOSSIER_ALPHABET.charAt(SECURE_RANDOM.nextInt(DOSSIER_ALPHABET.length())));
+        }
+        return sb.toString();
+    }
+
+    public static String generateActivationToken() {
+        StringBuilder sb = new StringBuilder(32);
+        for (int i = 0; i < 32; i++) {
+            sb.append(DOSSIER_ALPHABET.charAt(SECURE_RANDOM.nextInt(DOSSIER_ALPHABET.length())));
+        }
+        return sb.toString();
     }
 }

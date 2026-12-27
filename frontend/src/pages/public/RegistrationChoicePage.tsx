@@ -1,4 +1,5 @@
 import React from 'react';
+import { Badge } from '../../components/ui/shadcn/badge';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Building2, HeartPulse, ShieldCheck } from 'lucide-react';
 
@@ -8,10 +9,10 @@ const cardClass =
 export const RegistrationChoicePage: React.FC = () => (
   <div className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-10 sm:px-6 sm:py-14">
     <header className="mx-auto max-w-2xl text-center">
-      <span className="inline-flex items-center gap-2 rounded-full border border-light-outline-variant bg-light-surface px-3 py-1 font-label text-label-md text-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-primary">
-        <ShieldCheck className="h-4 w-4" />
+      <Badge variant="outline">
+        <ShieldCheck data-icon="inline-start" />
         Un accès adapté à votre parcours
-      </span>
+      </Badge>
       <h1 className="mt-4 font-headline text-headline-lg">Quel espace souhaitez-vous rejoindre ?</h1>
       <p className="mt-3 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
         Les accès patient et cabinet sont séparés. Choisissez le parcours correspondant à votre besoin.

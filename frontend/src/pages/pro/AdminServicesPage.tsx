@@ -1,5 +1,6 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Clock, Plus, Tag } from 'lucide-react';
+import { Bookmark as BookmarkIcon } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatFcfa } from '../../lib/format';
 import type { MotifPublic, TarifPublic } from '../../types/api';
@@ -131,7 +132,7 @@ export function AdminServicesPage() {
                 <div key={m.id} className="flex items-center justify-between px-5 py-3">
                   <div>
                     <p className="text-sm font-semibold">{m.libelle}</p>
-                    <p className="text-xs text-light-text-muted">{m.dureeMinutes} min</p>
+                    <p className="text-xs text-light-text-muted dark:text-dark-text-muted">{m.dureeMinutes} min</p>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono text-sm font-bold text-light-primary dark:text-dark-primary">
@@ -163,7 +164,7 @@ export function AdminServicesPage() {
           <div className="card-surface overflow-hidden">
             <div className="flex items-center justify-between border-b border-light-border px-5 py-4 dark:border-dark-border">
               <div className="flex items-center gap-2">
-                <Tag className="h-4 w-4 text-brand-violet" />
+                <Tag className="h-4 w-4 text-primary" />
                 <h2 className="font-display text-base font-bold">Nomenclature des actes ({tarifs.length})</h2>
               </div>
               <Button
@@ -183,7 +184,7 @@ export function AdminServicesPage() {
               {tarifs.map((t) => (
                 <div key={t.id} className="flex items-center justify-between px-5 py-3">
                   <div className="flex items-center gap-2.5">
-                    <Badge tone="neutral">{t.code}</Badge>
+                    <Badge variant="outline"><BookmarkIcon data-icon="inline-start" />{t.code}</Badge>
                     <p className="text-sm font-semibold">{t.libelle}</p>
                   </div>
                   <div className="flex items-center gap-3">

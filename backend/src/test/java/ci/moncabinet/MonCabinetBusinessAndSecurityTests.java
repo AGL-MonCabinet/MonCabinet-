@@ -56,6 +56,7 @@ class MonCabinetBusinessAndSecurityTests {
     @Autowired RendezVousRepository rendezVousRepository;
     @Autowired FactureRepository factureRepository;
     @Autowired UtilisateurRepository utilisateurRepository;
+    @Autowired AppNotificationRepository appNotificationRepository;
     @Autowired PasswordEncoder passwordEncoder;
 
     private String loginAndGetToken(String email, String password, String slug) throws Exception {
@@ -133,6 +134,7 @@ class MonCabinetBusinessAndSecurityTests {
     }
 
     @Test
+    @Transactional
     void patient_registration_uses_sms_verification_and_booking_requires_matching_patient_session() throws Exception {
         String cabinetSlug = "horizon-abidjan";
         String telephone = "+2250100000088";
@@ -163,8 +165,22 @@ class MonCabinetBusinessAndSecurityTests {
         String patientToken = objectMapper.readTree(registration.getResponse().getContentAsString())
                 .get("accessToken").asText();
 
+        Cabinet cabinet = cabinetRepository.findBySlug(cabinetSlug).orElseThrow();
+        Praticien practitioner = praticienRepository
+                .findByCabinetIdAndActifTrueOrderByNomAscPrenomAsc(cabinet.getId())
+                .get(0);
+        Creneau slot = new Creneau();
+        slot.setCabinet(cabinet);
+        slot.setPraticien(practitioner);
+        slot.setDateCreneau(LocalDate.now().plusDays(10));
+        slot.setHeureDebut(LocalTime.of(11, 0));
+        slot.setHeureFin(LocalTime.of(11, 30));
+        slot.setQuota(1);
+        slot.setStatut(StatutCreneau.OUVERT);
+        slot = creneauRepository.save(slot);
+
         String bookingBody = objectMapper.writeValueAsString(Map.of(
-                "creneauId", 1,
+                "creneauId", slot.getId(),
                 "motifLibelle", "Consultation",
                 "nom", "Test",
                 "prenom", "Inscription",
@@ -184,6 +200,23 @@ class MonCabinetBusinessAndSecurityTests {
                         .content(bookingBody))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("PATIENT_CABINET_MISMATCH"));
+
+        mockMvc.perform(post("/api/public/cabinets/" + cabinetSlug + "/rendez-vous")
+                        .header("Authorization", "Bearer " + patientToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bookingBody))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/notifications")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Rendez-vous confirmé"));
+
+        String managerToken = loginAndGetToken("gerant@horizon.ci", "Horizon2026!", cabinetSlug);
+        mockMvc.perform(get("/api/notifications")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Nouvelle réservation en ligne"));
     }
 
     @Test
@@ -511,6 +544,103 @@ class MonCabinetBusinessAndSecurityTests {
                         .header("Authorization", "Bearer " + drToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].titre").isNotEmpty());
+    }
+
+    @Test
+    @Transactional
+    void notifications_are_private_to_the_authenticated_user_and_can_be_marked_read() throws Exception {
+        Cabinet cabinet = cabinetRepository.findBySlug("horizon-abidjan").orElseThrow();
+        Utilisateur manager = utilisateurRepository
+                .findByCabinetIdAndEmailIgnoreCase(cabinet.getId(), "gerant@horizon.ci")
+                .orElseThrow();
+        Utilisateur secretary = utilisateurRepository
+                .findByCabinetIdAndEmailIgnoreCase(cabinet.getId(), "secretaire@horizon.ci")
+                .orElseThrow();
+        AppNotification managerNotification = createNotification(manager.getId(), "Réservé au responsable");
+        AppNotification secretaryNotification = createNotification(secretary.getId(), "Réservé au secrétariat");
+        String managerToken = loginAndGetToken("gerant@horizon.ci", "Horizon2026!", "horizon-abidjan");
+        String secretaryToken = loginAndGetToken("secretaire@horizon.ci", "Horizon2026!", "horizon-abidjan");
+
+        mockMvc.perform(get("/api/notifications")
+                        .header("Authorization", "Bearer " + secretaryToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Réservé au secrétariat"))
+                .andExpect(jsonPath("$[?(@.title == 'Réservé au responsable')]").isEmpty());
+
+        mockMvc.perform(patch("/api/notifications/" + managerNotification.getId() + "/read")
+                        .header("Authorization", "Bearer " + secretaryToken))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(patch("/api/notifications/" + secretaryNotification.getId() + "/read")
+                        .header("Authorization", "Bearer " + secretaryToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.read").value(true));
+
+        mockMvc.perform(get("/api/notifications")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Réservé au responsable"))
+                .andExpect(jsonPath("$[0].read").value(false));
+    }
+
+    @Test
+    @Transactional
+    void super_admin_settings_control_public_cabinet_registration() throws Exception {
+        String superToken = loginAndGetToken("superadmin@moncabinet.ci", "SuperAdmin2026!", null);
+        String managerToken = loginAndGetToken("gerant@horizon.ci", "Horizon2026!", "horizon-abidjan");
+
+        mockMvc.perform(get("/api/super-admin/platform-settings")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/super-admin/platform-settings")
+                        .header("Authorization", "Bearer " + superToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"cabinetRegistrationEnabled":false,"supportEmail":"Aide@MonCabinet.ci"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cabinetRegistrationEnabled").value(false))
+                .andExpect(jsonPath("$.supportEmail").value("aide@moncabinet.ci"));
+
+        mockMvc.perform(get("/api/public/platform-settings"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cabinetRegistrationEnabled").value(false))
+                .andExpect(jsonPath("$.supportEmail").value("aide@moncabinet.ci"));
+
+        mockMvc.perform(post("/api/public/onboarding/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "responsableNom":"Test",
+                                  "responsablePrenom":"Cabinet",
+                                  "responsableEmail":"test.closed@cabinet.ci",
+                                  "responsableTelephone":"+2250701020304",
+                                  "cabinetNom":"Cabinet fermé",
+                                  "typeEtablissement":"Cabinet médical",
+                                  "specialitePrincipale":"Médecine générale",
+                                  "adresse":"Abidjan",
+                                  "commune":"Cocody",
+                                  "ville":"Abidjan",
+                                  "telephonePro":"+2252720112233",
+                                  "emailPro":"contact@cabinet-ferme.ci",
+                                  "typePromoteur":"PHYSIQUE",
+                                  "promoteurNom":"Test",
+                                  "promoteurTelephone":"+2250701020304",
+                                  "promoteurCni":"CI123456"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CABINET_REGISTRATION_CLOSED"));
+    }
+
+    private AppNotification createNotification(Long userId, String title) {
+        AppNotification notification = new AppNotification();
+        notification.setUtilisateurId(userId);
+        notification.setTitle(title);
+        notification.setMessage("Test de cloisonnement.");
+        notification.setCategory("info");
+        return appNotificationRepository.save(notification);
     }
 
     private static class ListHolder {

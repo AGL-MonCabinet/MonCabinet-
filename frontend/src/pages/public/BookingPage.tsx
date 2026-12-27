@@ -12,6 +12,7 @@ import {
   SendSmsCodeResponse,
 } from '../../types/api';
 import { toast } from '../../stores/toastStore';
+import CodeSlots, { type CodeSlotsStatus } from '../../components/ui/CodeSlots';
 
 export const BookingPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -36,6 +37,7 @@ export const BookingPage: React.FC = () => {
   const [codeSent, setCodeSent] = useState(false);
   const [devCode, setDevCode] = useState<string | null>(null);
   const [codeVerification, setCodeVerification] = useState('');
+  const [codeStatus, setCodeStatus] = useState<CodeSlotsStatus>('idle');
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<PublicBookingConfirmation | null>(null);
 
@@ -72,6 +74,7 @@ export const BookingPage: React.FC = () => {
         body: JSON.stringify({ telephone, email: email || undefined }),
       });
       setCodeSent(true);
+      setCodeStatus('idle');
       setDevCode(res.devCodePreview);
       if (res.devCodePreview) setCodeVerification(res.devCodePreview);
       toast.success('Code généré', res.message);
@@ -107,6 +110,9 @@ export const BookingPage: React.FC = () => {
       setConfirmation(res);
       toast.success('Rendez-vous confirmé !', `Référence : ${res.reference}`);
     } catch (err) {
+      if (err instanceof ApiClientError && /code|vérification|verification/i.test(err.message)) {
+        setCodeStatus('error');
+      }
       toast.error('Réservation impossible', err instanceof ApiClientError ? err.message : 'Erreur serveur.');
     } finally {
       setSubmitting(false);
@@ -339,20 +345,37 @@ export const BookingPage: React.FC = () => {
           </label>
 
           {codeSent && (
-            <div className="p-3 rounded-lg bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container text-body-sm space-y-2">
+            <div className="p-3 rounded-lg bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container text-body-sm space-y-2.5">
               {devCode && (
                 <p>
                   Mode démo — Code généré : <strong className="font-mono">{devCode}</strong>
                 </p>
               )}
-              <input
-                type="text"
-                required
-                value={codeVerification}
-                onChange={(e) => setCodeVerification(e.target.value)}
-                placeholder="Code à 6 chiffres"
-                className="w-full px-3 py-2 rounded-lg bg-white dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-mono"
-              />
+              <div className="flex flex-col items-start gap-1.5">
+                <span className="font-label text-label-sm">Code de vérification à 6 chiffres</span>
+                <CodeSlots
+                  length={6}
+                  value={codeVerification}
+                  status={codeStatus}
+                  onChange={(nextCode) => {
+                    setCodeVerification(nextCode);
+                    setCodeStatus('idle');
+                  }}
+                  slotSize={46}
+                  gap={6}
+                  radius={12}
+                  bounce={0.2}
+                  settle={0.3}
+                  rise={8}
+                  cascade={20}
+                  mask={false}
+                  caret
+                  outcome="accept"
+                  disabled={submitting}
+                  autoFocus={!devCode}
+                  ariaLabel="Code de vérification SMS à 6 chiffres"
+                />
+              </div>
             </div>
           )}
 

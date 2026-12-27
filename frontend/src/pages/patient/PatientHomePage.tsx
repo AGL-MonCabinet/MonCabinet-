@@ -1,21 +1,10 @@
-import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowRight,
-  Baby,
-  Droplets,
-  Eye,
-  FlaskConical,
-  Flower2,
-  HeartPulse,
-  Smile,
-  Stethoscope,
-} from 'lucide-react';
+import { ArrowRight, RotateCcw } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatDateFr, formatTimeShort } from '../../lib/format';
 import {
-  MEDICAL_SPECIALTIES,
   matchesAvailability,
   matchesEstablishmentType,
   matchesLocation,
@@ -27,32 +16,57 @@ import { PatientAdminDetail, PublicDiscoveryCatalog } from '../../types/api';
 import { PatientSearchBar, PatientSearchFilters } from '../../components/patient/PatientSearchBar';
 import { PatientDoctorCard } from '../../components/patient/PatientDoctorCard';
 import { PatientClinicCard } from '../../components/patient/PatientClinicCard';
-import { SpotlightCard } from '../../components/patient/SpotlightCard';
 import { Skeleton } from '../../components/ui/DataFeedback';
+import patientHeroBackdrop from '../../assets/pexels-4989174.jpg';
 
-const SPECIALTY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  'medecine-generale': Stethoscope,
-  pediatrie: Baby,
-  cardiologie: HeartPulse,
-  gynecologie: Flower2,
-  dermatologie: Droplets,
-  'soins-dentaires': Smile,
-  ophtalmologie: Eye,
-  'analyses-labo': FlaskConical,
+type ViewTab = 'tous' | 'medecins' | 'cliniques';
+type SortOption = 'pertinence' | 'disponibilite' | 'tarif-asc';
+
+const EMPTY_FILTERS: PatientSearchFilters = {
+  q: '',
+  localisation: 'all',
+  specialite: 'all',
+  disponibilite: 'all',
+  type: 'all',
 };
 
 export const PatientHomePage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const recentSearches = usePatientStore((s) => s.recentSearches);
   const addRecentSearch = usePatientStore((s) => s.addRecentSearch);
-  const navigate = useNavigate();
+
+  const resultsRef = useRef<HTMLElement>(null);
+
+  const vueParam = searchParams.get('vue');
+  const [activeTab, setActiveTab] = useState<ViewTab>(
+    vueParam === 'cliniques' ? 'cliniques' : vueParam === 'medecins' ? 'medecins' : 'tous'
+  );
+  const [sortBy, setSortBy] = useState<SortOption>('pertinence');
+  const [showAllDoctors, setShowAllDoctors] = useState(false);
+  const [showAllClinics, setShowAllClinics] = useState(false);
 
   const [filters, setFilters] = useState<PatientSearchFilters>({
-    q: '',
-    localisation: 'all',
-    specialite: 'all',
-    disponibilite: 'all',
-    type: 'all',
+    q: searchParams.get('q') || '',
+    localisation: searchParams.get('localisation') || 'all',
+    specialite: searchParams.get('specialite') || 'all',
+    disponibilite: searchParams.get('disponibilite') || 'all',
+    type: searchParams.get('type') || 'all',
   });
+
+  useEffect(() => {
+    const nextVue = searchParams.get('vue');
+    if (nextVue === 'cliniques') setActiveTab('cliniques');
+    else if (nextVue === 'medecins') setActiveTab('medecins');
+    else setActiveTab('tous');
+
+    setFilters({
+      q: searchParams.get('q') || '',
+      localisation: searchParams.get('localisation') || 'all',
+      specialite: searchParams.get('specialite') || 'all',
+      disponibilite: searchParams.get('disponibilite') || 'all',
+      type: searchParams.get('type') || 'all',
+    });
+  }, [searchParams]);
 
   const { data: catalog, isLoading: catalogLoading } = useQuery({
     queryKey: ['public-discovery'],
@@ -70,26 +84,57 @@ export const PatientHomePage: React.FC = () => {
     return list.find((r) => r.statut === 'PLANIFIE' || r.statut === 'ARRIVE' || r.statut === 'EN_RETARD');
   }, [patientSpace]);
 
-  const navigateToSearch = (nextFilters: PatientSearchFilters) => {
-    if (nextFilters.q.trim()) {
-      addRecentSearch(nextFilters.q.trim());
-    }
+  const syncUrl = (nextFilters: PatientSearchFilters, nextTab: ViewTab = activeTab) => {
     const params = new URLSearchParams();
     if (nextFilters.q.trim()) params.set('q', nextFilters.q.trim());
     if (nextFilters.localisation !== 'all') params.set('localisation', nextFilters.localisation);
     if (nextFilters.specialite !== 'all') params.set('specialite', nextFilters.specialite);
     if (nextFilters.disponibilite !== 'all') params.set('disponibilite', nextFilters.disponibilite);
     if (nextFilters.type !== 'all') params.set('type', nextFilters.type);
-    const qs = params.toString();
-    navigate(qs ? `/patient/recherche?${qs}` : '/patient/recherche');
+    if (nextTab !== 'tous') params.set('vue', nextTab);
+    setSearchParams(params, { replace: true });
   };
+
+  const applySearch = (nextFilters: PatientSearchFilters, shouldScroll = true) => {
+    if (nextFilters.q.trim()) {
+      addRecentSearch(nextFilters.q.trim());
+    }
+    setFilters(nextFilters);
+    syncUrl(nextFilters);
+    if (shouldScroll) {
+      window.setTimeout(() => {
+        resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 40);
+    }
+  };
+
+  const handleTabChange = (nextTab: ViewTab) => {
+    setActiveTab(nextTab);
+    syncUrl(filters, nextTab);
+  };
+
+  const handleResetAll = () => {
+    setFilters(EMPTY_FILTERS);
+    setActiveTab('tous');
+    setSortBy('pertinence');
+    setShowAllDoctors(false);
+    setShowAllClinics(false);
+    setSearchParams({}, { replace: true });
+  };
+
+  const hasActiveFilters =
+    Boolean(filters.q.trim()) ||
+    filters.localisation !== 'all' ||
+    filters.specialite !== 'all' ||
+    filters.disponibilite !== 'all' ||
+    filters.type !== 'all';
 
   const filteredDoctors = useMemo(() => {
     const doctors = catalog?.praticiens || [];
     const query = normalizeText(filters.q);
-    return doctors.filter((doc) => {
+    const list = doctors.filter((doc) => {
       const searchable = normalizeText(
-        `${doc.nomComplet} ${doc.specialite} ${doc.cabinetNom} ${doc.commune} ${doc.adresse} ${doc.typeEtablissement}`
+        `${doc.nomComplet} ${doc.specialite} ${doc.bio || ''} ${doc.cabinetNom} ${doc.commune} ${doc.adresse} ${doc.typeEtablissement}`
       );
       return (
         (!query || searchable.includes(query)) &&
@@ -99,7 +144,19 @@ export const PatientHomePage: React.FC = () => {
         matchesEstablishmentType(doc.typeEtablissement, filters.type)
       );
     });
-  }, [catalog, filters]);
+
+    if (sortBy === 'tarif-asc') {
+      return [...list].sort((a, b) => a.tarifConsultationFcfa - b.tarifConsultationFcfa);
+    }
+    if (sortBy === 'disponibilite') {
+      return [...list].sort((a, b) => {
+        const aDate = a.prochainsCreneaux[0]?.dateCreneau || '9999-12-31';
+        const bDate = b.prochainsCreneaux[0]?.dateCreneau || '9999-12-31';
+        return aDate.localeCompare(bDate);
+      });
+    }
+    return list;
+  }, [catalog, filters, sortBy]);
 
   const filteredClinics = useMemo(() => {
     const clinics = catalog?.cabinets || [];
@@ -117,17 +174,40 @@ export const PatientHomePage: React.FC = () => {
     });
   }, [catalog, filters]);
 
+  const visibleDoctors =
+    hasActiveFilters || showAllDoctors || activeTab === 'medecins'
+      ? filteredDoctors
+      : filteredDoctors.slice(0, 5);
+  const visibleClinics =
+    hasActiveFilters || showAllClinics || activeTab === 'cliniques'
+      ? filteredClinics
+      : filteredClinics.slice(0, 4);
+
   return (
     <div>
-      {/* Minimalist Search Header */}
-      <section className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#09090B]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6">
-          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-            <div className="max-w-2xl space-y-2">
-              <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+      {/* Branded Search Header */}
+      <section className="relative isolate overflow-hidden border-b border-white/10 bg-[#0E4649] dark:bg-[#092325]">
+        <img
+          src={patientHeroBackdrop}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[70%_24%] opacity-40 dark:opacity-30"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#082E31]/95 via-[#0E4649]/80 to-[#1B787B]/55 dark:from-[#051517]/95 dark:via-[#092325]/85 dark:to-[#124245]/60"
+        />
+        <div className="relative z-10 mx-auto max-w-6xl space-y-6 px-4 py-12 sm:px-6 sm:py-16">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-3xl space-y-2.5">
+              <h1
+                className="font-display text-3xl font-semibold tracking-tight text-white sm:text-[2.5rem] sm:leading-[1.12]"
+                style={{ textWrap: 'balance' }}
+              >
                 Trouvez votre médecin et réservez en ligne
               </h1>
-              <p className="text-sm sm:text-base text-zinc-600 dark:text-zinc-400">
+              <p className="max-w-xl text-sm text-white/75 sm:text-base">
                 Praticiens, spécialités médicales, cabinets et cliniques disponibles près de chez vous.
               </p>
             </div>
@@ -135,35 +215,39 @@ export const PatientHomePage: React.FC = () => {
             {nextRdv && (
               <Link
                 to="/patient/rendez-vous"
-                className="inline-flex items-center gap-2 self-start text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white border border-zinc-200 dark:border-zinc-800 rounded-lg px-3.5 py-2 transition-colors"
+                className="inline-flex shrink-0 items-center gap-2.5 self-start rounded-full border border-white/20 bg-white/[0.11] px-4 py-2 text-xs text-white/90 backdrop-blur-md transition-colors hover:border-white/35 hover:bg-white/[0.18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 lg:self-center"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#1B787B]" aria-hidden="true" />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#7EE0D6]" aria-hidden="true" />
                 <span>
-                  Prochain RDV : <strong className="font-medium text-zinc-950 dark:text-zinc-100">{formatDateFr(nextRdv.dateRdv)}</strong> à{' '}
-                  <span className="font-mono">{formatTimeShort(nextRdv.heureDebut)}</span> · {nextRdv.praticienNomComplet}
+                  Prochain RDV : <strong className="font-semibold text-white">{formatDateFr(nextRdv.dateRdv)}</strong> à{' '}
+                  <span className="font-mono tabular-nums">{formatTimeShort(nextRdv.heureDebut)}</span> · {nextRdv.praticienNomComplet}
                 </span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-white/80" aria-hidden="true" />
               </Link>
             )}
           </div>
 
           <PatientSearchBar
             filters={filters}
-            onChange={setFilters}
-            onSubmit={navigateToSearch}
+            onChange={(next) => {
+              setFilters(next);
+              syncUrl(next);
+            }}
+            onSubmit={(next) => applySearch(next, true)}
             specialties={catalog?.specialites}
             locations={catalog?.communes}
+            variant="hero"
           />
 
           {recentSearches.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-              <span>Recherches récentes :</span>
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-white/65">
+              <span className="mr-1">Recherches récentes :</span>
               {recentSearches.map((term) => (
                 <button
                   key={term}
                   type="button"
-                  onClick={() => navigateToSearch({ ...filters, q: term })}
-                  className="rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors"
+                  onClick={() => applySearch({ ...filters, q: term }, true)}
+                  className="rounded-full bg-white/[0.06] px-3 py-1 text-white/85 transition-colors hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
                 >
                   {term}
                 </button>
@@ -173,111 +257,154 @@ export const PatientHomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Content */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-14">
-        {/* Specialty Categories */}
-        <section id="specialites" aria-labelledby="heading-specialites" className="space-y-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id="heading-specialites" className="font-headline text-xl font-semibold text-zinc-950 dark:text-zinc-50">
-              Explorer par spécialité
-            </h2>
-            <Link
-              to="/patient/recherche?vue=specialites"
-              className="text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white inline-flex items-center gap-1"
-            >
-              Tout voir <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {MEDICAL_SPECIALTIES.map((sp) => {
-              const Icon = SPECIALTY_ICONS[sp.slug] || Stethoscope;
-              return (
-                <Link key={sp.slug} to={`/patient/recherche?specialite=${encodeURIComponent(sp.label)}`} className="block">
-                  <SpotlightCard className="p-4 h-full">
-                    <div className="flex items-center gap-2.5">
-                      <Icon className="w-4 h-4 text-zinc-700 dark:text-zinc-300 shrink-0" aria-hidden="true" />
-                      <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50 truncate">
-                        {sp.label}
-                      </h3>
-                    </div>
-                    <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2">
-                      {sp.description}
-                    </p>
-                  </SpotlightCard>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Recommended Doctors */}
-        <section aria-labelledby="heading-medecins" className="space-y-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id="heading-medecins" className="font-headline text-xl font-semibold text-zinc-950 dark:text-zinc-50">
-              Médecins recommandés
-            </h2>
-            <Link
-              to="/patient/recherche"
-              className="text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white inline-flex items-center gap-1"
-            >
-              Tous les médecins ({filteredDoctors.length}) <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          {catalogLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-64 rounded-xl" />
+      {/* Main Content — Single Unified Page */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-10">
+        {/* Unified Results Section (Tabs + Sort + Doctors + Clinics on the same page) */}
+        <section ref={resultsRef} id="resultats" className="scroll-mt-24 space-y-10">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800">
+            <div role="tablist" aria-label="Filtrer par type de résultat" className="flex items-center gap-5">
+              {[
+                { id: 'tous' as const, label: `Tout (${filteredDoctors.length + filteredClinics.length})` },
+                { id: 'medecins' as const, label: `Médecins (${filteredDoctors.length})` },
+                { id: 'cliniques' as const, label: `Cliniques & Cabinets (${filteredClinics.length})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  onClick={() => handleTabChange(tab.id)}
+                  className={`pb-3 text-sm border-b-2 transition-colors ${
+                    activeTab === tab.id
+                      ? 'border-[#1B787B] text-zinc-950 dark:border-[#76dcb4] dark:text-white font-semibold'
+                      : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
               ))}
             </div>
-          ) : filteredDoctors.length === 0 ? (
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-8 text-center space-y-3">
-              <p className="text-sm font-medium">Aucun praticien ne correspond aux filtres sélectionnés.</p>
-              <button
-                type="button"
-                onClick={() =>
-                  setFilters({ q: '', localisation: 'all', specialite: 'all', disponibilite: 'all', type: 'all' })
-                }
-                className="rounded-lg border border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 text-xs font-medium hover:border-zinc-400"
-              >
-                Réinitialiser les filtres
-              </button>
+
+            <div className="flex items-center gap-3 pb-2.5 text-xs text-zinc-500 dark:text-zinc-400">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetAll}
+                  className="inline-flex items-center gap-1 font-medium text-[#1B787B] hover:underline dark:text-[#76dcb4]"
+                >
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                  Réinitialiser
+                </button>
+              )}
+              <div className="flex items-center gap-2">
+                <span>Trier par</span>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  aria-label="Trier les résultats"
+                  className="h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] px-2.5 text-xs font-medium text-zinc-900 dark:text-zinc-100 focus:border-[#1B787B] focus:outline-none dark:[color-scheme:dark]"
+                >
+                  <option value="pertinence">Pertinence</option>
+                  <option value="disponibilite">Prochaine disponibilité</option>
+                  <option value="tarif-asc">Tarif croissant</option>
+                </select>
+              </div>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredDoctors.slice(0, 6).map((doctor) => (
-                <PatientDoctorCard key={doctor.id} doctor={doctor} />
-              ))}
+          </div>
+
+          {/* Doctors */}
+          {(activeTab === 'tous' || activeTab === 'medecins') && (
+            <div aria-labelledby="heading-medecins" className="space-y-4">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 id="heading-medecins" className="font-headline text-xl font-semibold text-zinc-950 dark:text-zinc-50">
+                  {hasActiveFilters ? `Médecins (${filteredDoctors.length})` : 'Médecins recommandés'}
+                </h2>
+                {!hasActiveFilters && activeTab === 'tous' && filteredDoctors.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllDoctors((prev) => !prev)}
+                    className="text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white inline-flex items-center gap-1"
+                  >
+                    {showAllDoctors ? 'Réduire' : `Tout voir (${filteredDoctors.length})`}
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {catalogLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5">
+                  <Skeleton className="h-64 rounded-2xl lg:col-span-6" />
+                  <Skeleton className="h-64 rounded-2xl lg:col-span-6" />
+                  <Skeleton className="h-64 rounded-2xl lg:col-span-4" />
+                  <Skeleton className="h-64 rounded-2xl lg:col-span-4" />
+                  <Skeleton className="h-64 rounded-2xl lg:col-span-4" />
+                </div>
+              ) : filteredDoctors.length === 0 ? (
+                <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-8 text-center space-y-3">
+                  <p className="text-sm font-medium">Aucun praticien ne correspond aux filtres sélectionnés.</p>
+                  <button
+                    type="button"
+                    onClick={handleResetAll}
+                    className="rounded-lg border border-zinc-200 dark:border-zinc-800 px-3.5 py-1.5 text-xs font-medium hover:border-zinc-400"
+                  >
+                    Réinitialiser les filtres
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5 auto-rows-fr">
+                  {visibleDoctors.map((doctor, index) => {
+                    const useFeatured =
+                      !hasActiveFilters && activeTab === 'tous' && index < 2 && visibleDoctors.length >= 2;
+                    return (
+                      <div key={doctor.id} className={useFeatured ? 'lg:col-span-6' : 'lg:col-span-4'}>
+                        <PatientDoctorCard doctor={doctor} featured={useFeatured} />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
-        </section>
 
-        {/* Clinics & Cabinets */}
-        <section aria-labelledby="heading-cliniques" className="space-y-4">
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id="heading-cliniques" className="font-headline text-xl font-semibold text-zinc-950 dark:text-zinc-50">
-              Cliniques et cabinets disponibles
-            </h2>
-            <Link
-              to="/patient/recherche?vue=cliniques"
-              className="text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white inline-flex items-center gap-1"
-            >
-              Toutes les cliniques ({filteredClinics.length}) <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
-          </div>
+          {/* Clinics & Cabinets */}
+          {(activeTab === 'tous' || activeTab === 'cliniques') && (
+            <div aria-labelledby="heading-cliniques" className="space-y-4">
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 id="heading-cliniques" className="font-headline text-xl font-semibold text-zinc-950 dark:text-zinc-50">
+                  {hasActiveFilters
+                    ? `Cliniques et cabinets (${filteredClinics.length})`
+                    : 'Cliniques et cabinets disponibles'}
+                </h2>
+                {!hasActiveFilters && activeTab === 'tous' && filteredClinics.length > 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllClinics((prev) => !prev)}
+                    className="text-xs font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white inline-flex items-center gap-1"
+                  >
+                    {showAllClinics ? 'Réduire' : `Tout voir (${filteredClinics.length})`}
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
 
-          {catalogLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[1, 2].map((i) => (
-                <Skeleton key={i} className="h-52 rounded-xl" />
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredClinics.slice(0, 4).map((clinic) => (
-                <PatientClinicCard key={clinic.slug} clinic={clinic} />
-              ))}
+              {catalogLoading ? (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  {[1, 2].map((i) => (
+                    <Skeleton key={i} className="h-56 rounded-2xl" />
+                  ))}
+                </div>
+              ) : filteredClinics.length === 0 ? (
+                <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-8 text-center">
+                  <p className="text-sm font-medium">Aucun établissement trouvé</p>
+                  <p className="mt-1 text-xs text-zinc-500">Modifiez le type d’établissement ou la commune.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 auto-rows-fr">
+                  {visibleClinics.map((clinic) => (
+                    <PatientClinicCard key={clinic.slug} clinic={clinic} />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </section>

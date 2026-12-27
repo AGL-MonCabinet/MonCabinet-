@@ -3,6 +3,8 @@ package ci.moncabinet.modules.tenant.dto;
 import ci.moncabinet.modules.tenant.domain.StatutDocumentDossier;
 import ci.moncabinet.modules.tenant.domain.StatutDossierCabinet;
 import ci.moncabinet.modules.tenant.domain.TypePromoteur;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -36,10 +38,13 @@ public final class OnboardingDtos {
             @NotBlank String adresse,
             @NotBlank String commune,
             @NotBlank String ville,
+            @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
+            @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
             @NotBlank String telephonePro,
             @NotBlank @Email String emailPro,
             String responsableMedicoLegal,
             LocalDate dateCreationEtablissement,
+            String horaires,
             // Step 3: Legal promoter
             @NotNull TypePromoteur typePromoteur,
             String raisonSociale,
@@ -50,6 +55,8 @@ public final class OnboardingDtos {
             String promoteurNom,
             String promoteurTelephone,
             String promoteurCni,
+            String numeroOrdre,
+            Boolean cguAcceptees,
             // Step 4: Documents
             List<DocumentUploadItem> documents
     ) {}
@@ -61,6 +68,8 @@ public final class OnboardingDtos {
             String description,
             String nomFichier,
             String tailleLabel,
+            String contentType,
+            boolean fichierDisponible,
             StatutDocumentDossier statut,
             String commentaire
     ) {}
@@ -85,6 +94,8 @@ public final class OnboardingDtos {
             String ville,
             String telephonePro,
             String emailPro,
+            String horaires,
+            LocalDate dateCreationEtablissement,
             String responsableMedicoLegal,
             String numeroDossier,
             StatutDossierCabinet statut,
@@ -98,6 +109,9 @@ public final class OnboardingDtos {
             String promoteurTelephone,
             String promoteurEmail,
             String promoteurCni,
+            String numeroOrdre,
+            boolean cguAcceptees,
+            Instant cguAccepteesLe,
             boolean passwordAccountActivated,
             String motifDecision,
             String verifiePar,
@@ -105,6 +119,11 @@ public final class OnboardingDtos {
             Instant dateDecision,
             List<CabinetDocumentDto> documents,
             List<CabinetDossierHistoryDto> history
+    ) {}
+
+    public record ReviewDocumentRequest(
+            @NotNull StatutDocumentDossier statut,
+            String commentaire
     ) {}
 
     public record ReplaceDocumentRequest(
@@ -115,7 +134,8 @@ public final class OnboardingDtos {
     public record CabinetActivationRequest(
             @NotBlank String numeroDossier,
             @NotBlank @Email String email,
-            @NotBlank @Size(min = 12, message = "Le mot de passe doit contenir au moins 12 caractères.") String password
+            @NotBlank @Size(min = 12, message = "Le mot de passe doit contenir au moins 12 caractères.") String password,
+            String activationToken
     ) {}
 
     public record OnboardingChecklistDto(

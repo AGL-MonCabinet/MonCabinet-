@@ -18,6 +18,10 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
 
 server:
   port: ${PORT:8080}
@@ -41,3 +45,5 @@ app:
   security:
     login-max-attempts: 5
     login-lockout-minutes: 15
+  upload:
+    dir: ${APP_UPLOAD_DIR:./uploads/onboarding}

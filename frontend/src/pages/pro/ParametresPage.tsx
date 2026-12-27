@@ -1,9 +1,10 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Building2, CreditCard, MessageSquare, Save } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatDateFr, formatDateTimeFr, formatFcfa } from '../../lib/format';
 import { useAuthStore } from '../../stores/authStore';
 import type { AbonnementDetail, CabinetSummary, SmsLogItem } from '../../types/api';
+import { AvatarPicker } from '../../components/ui/AvatarPicker';
 import { AbonnementStatusBadge, SmsStatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { ErrorState, Skeleton } from '../../components/ui/DataFeedback';
@@ -11,6 +12,7 @@ import { Input, Select } from '../../components/ui/FormControls';
 import { toast } from '../../components/ui/Toast';
 
 export function ParametresPage() {
+  const user = useAuthStore((s) => s.user);
   const hasRole = useAuthStore((s) => s.hasRole);
   const isResponsable = hasRole('RESPONSABLE');
 
@@ -30,7 +32,7 @@ export function ParametresPage() {
     email: '',
     horaires: '',
   });
-  const [renewForm, setRenewForm] = useState({ dureeMois: '12', montantFcfa: '300000', reference: '' });
+  const [renewForm, setRenewForm] = useState({ dureeMois: '12', montantFcfa: '350000', reference: '' });
   const [renewing, setRenewing] = useState(false);
 
   const load = async () => {
@@ -120,6 +122,13 @@ export function ParametresPage() {
         </p>
       </div>
 
+      {user && (
+        <AvatarPicker
+          userId={user.id}
+          userName={user.nomComplet}
+        />
+      )}
+
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Cabinet Profile */}
         <form onSubmit={saveCabinet} className="card-surface space-y-4 p-6">
@@ -187,7 +196,7 @@ export function ParametresPage() {
           <div className="card-surface space-y-5 p-6">
             <div className="flex items-center justify-between border-b border-light-border pb-3 dark:border-dark-border">
               <div className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-brand-violet" />
+                <CreditCard className="h-4 w-4 text-primary" />
                 <h2 className="font-display text-base font-bold">Abonnement MonCabinet</h2>
               </div>
               <AbonnementStatusBadge statut={abonnement.statut} />
@@ -195,11 +204,11 @@ export function ParametresPage() {
 
             <div className="grid grid-cols-2 gap-3 rounded-xl bg-light-surface-2 p-4 text-xs dark:bg-dark-surface-2">
               <div>
-                <p className="text-light-text-muted">Échéance</p>
+                <p className="text-light-text-muted dark:text-dark-text-muted">Échéance</p>
                 <p className="mt-1 font-mono text-sm font-bold">{formatDateFr(abonnement.dateEcheance)}</p>
               </div>
               <div>
-                <p className="text-light-text-muted">Jours restants</p>
+                <p className="text-light-text-muted dark:text-dark-text-muted">Jours restants</p>
                 <p className="mt-1 font-mono text-sm font-bold text-light-primary dark:text-dark-primary">
                   {abonnement.joursRestants} jours
                 </p>
@@ -207,7 +216,7 @@ export function ParametresPage() {
             </div>
 
             <form onSubmit={handleRenew} className="space-y-3">
-              <p className="text-xs font-bold uppercase text-light-text-muted">Renouveler / Prolonger</p>
+              <p className="text-xs font-bold uppercase text-light-text-muted dark:text-dark-text-muted">Renouveler / Prolonger</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Select
                   label="Durée"
@@ -252,13 +261,13 @@ export function ParametresPage() {
                 <div>
                   <p className="font-semibold">
                     {s.destinataireNom ?? 'Patient'} ·{' '}
-                    <span className="font-mono text-light-text-muted">{s.destinataireTelephone}</span>
+                    <span className="font-mono text-light-text-muted dark:text-dark-text-muted">{s.destinataireTelephone}</span>
                   </p>
-                  <p className="text-light-text-secondary">{s.contenu}</p>
+                  <p className="text-light-text-secondary dark:text-dark-text-secondary">{s.contenu}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <SmsStatusBadge statut={s.statut} />
-                  <span className="font-mono text-light-text-muted">{formatDateTimeFr(s.createdAt)}</span>
+                  <span className="font-mono text-light-text-muted dark:text-dark-text-muted">{formatDateTimeFr(s.createdAt)}</span>
                 </div>
               </div>
             ))}

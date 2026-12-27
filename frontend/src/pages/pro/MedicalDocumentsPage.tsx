@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { Bookmark as BookmarkIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { FileImage, FileText, FolderOpen, Plus, UploadCloud } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatDateFr, todayIso } from '../../lib/format';
@@ -109,7 +110,7 @@ export function MedicalDocumentsPage() {
             className={`rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
               category === cat
                 ? 'bg-light-primary text-white dark:bg-dark-primary dark:text-dark-bg'
-                : 'bg-light-surface text-light-text-secondary hover:bg-light-surface-2 dark:bg-dark-surface dark:text-dark-text-secondary'
+                : 'bg-light-surface text-light-text-secondary dark:text-dark-text-secondary hover:bg-light-surface-2 dark:bg-dark-surface dark:text-dark-text-secondary'
             }`}
           >
             {cat === 'ALL' ? 'Toutes catégories' : cat}
@@ -133,10 +134,11 @@ export function MedicalDocumentsPage() {
             <div key={doc.id} className="card-surface flex flex-col justify-between p-5">
               <div>
                 <div className="flex items-center justify-between">
-                  <Badge tone={doc.categorie === 'IMAGERIE' ? 'violet' : doc.categorie === 'BIOLOGIE' ? 'info' : 'success'}>
+                  <Badge variant={doc.categorie === 'IMAGERIE' ? 'secondary' : doc.categorie === 'BIOLOGIE' ? 'info' : 'success'}>
+  <BookmarkIcon data-icon="inline-start" />
                     {doc.categorie}
                   </Badge>
-                  <span className="font-mono text-xs text-light-text-muted">{formatDateFr(doc.dateDocument)}</span>
+                  <span className="font-mono text-xs text-light-text-muted dark:text-dark-text-muted">{formatDateFr(doc.dateDocument)}</span>
                 </div>
                 <div className="mt-3 flex items-start gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-light-surface-2 text-light-primary dark:bg-dark-surface-2 dark:text-dark-primary">
@@ -157,7 +159,7 @@ export function MedicalDocumentsPage() {
                   </p>
                 )}
               </div>
-              <div className="mt-4 flex items-center justify-between border-t border-light-border pt-3 text-[11px] text-light-text-muted dark:border-dark-border">
+              <div className="mt-4 flex items-center justify-between border-t border-light-border pt-3 text-[11px] text-light-text-muted dark:text-dark-text-muted dark:border-dark-border">
                 <span className="truncate font-mono">{doc.nomFichier}</span>
                 <span>{doc.tailleLabel}</span>
               </div>

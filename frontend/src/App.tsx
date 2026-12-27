@@ -26,7 +26,6 @@ import { PatientSpacePage } from './pages/public/PatientSpacePage';
 
 // Patient authenticated pages
 import { PatientHomePage } from './pages/patient/PatientHomePage';
-import { PatientSearchResultsPage } from './pages/patient/PatientSearchResultsPage';
 import { PatientDoctorDetailPage } from './pages/patient/PatientDoctorDetailPage';
 import { PatientClinicDetailPage } from './pages/patient/PatientClinicDetailPage';
 import { PatientBookingPage } from './pages/patient/PatientBookingPage';
@@ -71,6 +70,8 @@ import { SuperAdminSubscriptionsPage } from './pages/superadmin/SuperAdminSubscr
 import { SuperAdminPaymentsPage } from './pages/superadmin/SuperAdminPaymentsPage';
 import { SuperAdminStatsPage } from './pages/superadmin/SuperAdminStatsPage';
 import { SuperAdminSupportPage } from './pages/superadmin/SuperAdminSupportPage';
+import { SuperAdminSettingsPage } from './pages/superadmin/SuperAdminSettingsPage';
+import { NotificationsPage } from './pages/shared/NotificationsPage';
 
 const UnauthorizedScreen: React.FC<{ fallbackTo: string }> = ({ fallbackTo }) => (
   <div className="mx-auto my-12 max-w-md rounded-2xl border border-rose-500/30 bg-light-surface p-8 text-center shadow-sm dark:bg-dark-surface">
@@ -157,6 +158,7 @@ export function App() {
         </Route>
         <Route path="/connexion" element={<LoginPage />} />
         <Route path="/inscription-cabinet" element={<CabinetRegistrationPage />} />
+        <Route path="/inscription/cabinet" element={<Navigate to="/inscription-cabinet" replace />} />
         <Route path="/espace-patient-acces" element={<PatientSpacePage />} />
         <Route path="/inscription-patient" element={<PatientSpacePage />} />
 
@@ -170,7 +172,7 @@ export function App() {
           }
         >
           <Route index element={<PatientHomePage />} />
-          <Route path="recherche" element={<PatientSearchResultsPage />} />
+          <Route path="recherche" element={<PatientHomePage />} />
           <Route path="medecins/:doctorId" element={<PatientDoctorDetailPage />} />
           <Route path="cliniques/:slug" element={<PatientClinicDetailPage />} />
           <Route path="reserver" element={<PatientBookingPage />} />
@@ -368,6 +370,7 @@ export function App() {
             }
           />
           <Route path="aide" element={<AidePage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
         </Route>
 
         {/* Super Admin Portal */}
@@ -388,9 +391,30 @@ export function App() {
           <Route path="paiements" element={<SuperAdminPaymentsPage />} />
           <Route path="statistiques" element={<SuperAdminStatsPage />} />
           <Route path="support" element={<SuperAdminSupportPage />} />
+          <Route path="parametres" element={<SuperAdminSettingsPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route
+          path="*"
+          element={
+            <main className="flex min-h-screen flex-col items-center justify-center bg-light-surface px-4 text-center text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface">
+              <p className="font-mono text-sm font-semibold text-light-primary dark:text-dark-primary">404</p>
+              <h1 className="mt-2 font-headline text-headline-lg">Page introuvable</h1>
+              <p className="mt-2 max-w-md font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                L&apos;adresse demandée n&apos;existe pas ou a été déplacée.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <Link to="/">
+                  <Button variant="primary">Accueil patients</Button>
+                </Link>
+                <Link to="/cabinets">
+                  <Button variant="secondary">Espace cabinets</Button>
+                </Link>
+              </div>
+            </main>
+          }
+        />
       </Routes>
     </>
   );

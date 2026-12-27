@@ -215,9 +215,9 @@ export const PatientSearchResultsPage: React.FC = () => {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <Skeleton key={i} className="h-64 rounded-xl" />
+            <Skeleton key={i} className="h-64 rounded-2xl" />
           ))}
         </div>
       ) : (
@@ -228,12 +228,12 @@ export const PatientSearchResultsPage: React.FC = () => {
                 Médecins ({doctors.length})
               </h2>
               {doctors.length === 0 ? (
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-8 text-center">
+                <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-8 text-center">
                   <p className="text-sm font-medium">Aucun praticien trouvé</p>
                   <p className="mt-1 text-xs text-zinc-500">Modifiez votre recherche ou élargissez la localisation.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 auto-rows-fr">
                   {doctors.map((doctor) => (
                     <PatientDoctorCard key={doctor.id} doctor={doctor} />
                   ))}
@@ -248,12 +248,12 @@ export const PatientSearchResultsPage: React.FC = () => {
                 Cliniques &amp; Cabinets ({clinics.length})
               </h2>
               {clinics.length === 0 ? (
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-8 text-center">
+                <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-8 text-center">
                   <p className="text-sm font-medium">Aucun établissement trouvé</p>
                   <p className="mt-1 text-xs text-zinc-500">Modifiez le type d’établissement ou la commune.</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 auto-rows-fr">
                   {clinics.map((clinic) => (
                     <PatientClinicCard key={clinic.slug} clinic={clinic} />
                   ))}

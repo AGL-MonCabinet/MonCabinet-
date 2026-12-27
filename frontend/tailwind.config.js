@@ -59,6 +59,17 @@ export default {
         'dark-on-warning-container': '#FDE68A',
         'dark-error-container': '#690005',
         'dark-on-error-container': '#FFDAD6',
+        // Legacy dashboard vocabulary, mapped onto the semantic CSS variables
+        'light-border': 'var(--color-border)',
+        'light-surface-2': 'var(--color-surface-2)',
+        'light-text-primary': 'var(--color-ink-primary)',
+        'light-text-secondary': 'var(--color-ink-secondary)',
+        'light-text-muted': 'var(--color-ink-muted)',
+        'dark-border': 'var(--color-border)',
+        'dark-surface-2': 'var(--color-surface-2)',
+        'dark-text-primary': 'var(--color-ink-primary)',
+        'dark-text-secondary': 'var(--color-ink-secondary)',
+        'dark-text-muted': 'var(--color-ink-muted)',
         // Semantic aliases for smooth component usage
         brand: {
           DEFAULT: 'var(--color-brand)',
@@ -80,15 +91,55 @@ export default {
           secondary: 'var(--color-ink-secondary)',
           muted: 'var(--color-ink-muted)',
         },
+        // Shadcn Admin semantic color tokens
+        background: 'hsl(var(--background))',
+        foreground: 'hsl(var(--foreground))',
+        card: {
+          DEFAULT: 'hsl(var(--card))',
+          foreground: 'hsl(var(--card-foreground))',
+        },
+        popover: {
+          DEFAULT: 'hsl(var(--popover))',
+          foreground: 'hsl(var(--popover-foreground))',
+        },
+        primary: {
+          DEFAULT: 'hsl(var(--primary))',
+          foreground: 'hsl(var(--primary-foreground))',
+        },
+        secondary: {
+          DEFAULT: 'hsl(var(--secondary))',
+          foreground: 'hsl(var(--secondary-foreground))',
+        },
+        muted: {
+          DEFAULT: 'hsl(var(--muted))',
+          foreground: 'hsl(var(--muted-foreground))',
+        },
+        destructive: {
+          DEFAULT: 'hsl(var(--destructive))',
+          foreground: 'hsl(var(--destructive-foreground))',
+        },
+        border: 'hsl(var(--border))',
+        input: 'hsl(var(--input))',
+        ring: 'hsl(var(--ring))',
+        sidebar: {
+          DEFAULT: 'hsl(var(--sidebar))',
+          foreground: 'hsl(var(--sidebar-foreground))',
+          primary: 'hsl(var(--sidebar-primary))',
+          'primary-foreground': 'hsl(var(--sidebar-primary-foreground))',
+          accent: 'hsl(var(--sidebar-accent))',
+          'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
+          border: 'hsl(var(--sidebar-border))',
+          ring: 'hsl(var(--sidebar-ring))',
+        },
       },
       fontFamily: {
-        display: ['"Instrument Sans"', '"IBM Plex Sans"', 'system-ui', 'sans-serif'],
-        headline: ['"Instrument Sans"', '"IBM Plex Sans"', 'system-ui', 'sans-serif'],
-        title: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
-        body: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
-        label: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
-        sans: ['"IBM Plex Sans"', '"Instrument Sans"', 'system-ui', 'sans-serif'],
-        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        display: ['"InterDigits"', '"Instrument Sans"', '"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        headline: ['"InterDigits"', '"Instrument Sans"', '"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        title: ['"InterDigits"', '"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        body: ['"InterDigits"', '"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        label: ['"InterDigits"', '"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        sans: ['"InterDigits"', '"IBM Plex Sans"', '"Instrument Sans"', 'system-ui', 'sans-serif'],
+        mono: ['"InterDigits"', '"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       fontSize: {
         'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.025em', fontWeight: '600' }],
@@ -114,6 +165,15 @@ export default {
         'state-change': '100ms',
         'surface-enter': '220ms',
         'surface-exit': '150ms',
+      },
+      keyframes: {
+        'fade-in': {
+          from: { opacity: '0', transform: 'translateY(4px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
+      },
+      animation: {
+        'fade-in': 'fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both',
       },
     },
   },

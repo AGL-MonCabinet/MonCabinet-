@@ -5,10 +5,12 @@ import ci.moncabinet.modules.tenant.dto.OnboardingDtos.*;
 import ci.moncabinet.modules.tenant.service.OnboardingService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 public class OnboardingController {
@@ -27,6 +29,15 @@ public class OnboardingController {
     @GetMapping("/api/public/onboarding/suivi/{numeroDossier}")
     public ResponseEntity<CabinetDossierDetailDto> getTracking(@PathVariable String numeroDossier) {
         return ResponseEntity.ok(onboardingService.getDossierTracking(numeroDossier));
+    }
+
+    @PostMapping(value = "/api/public/onboarding/suivi/{numeroDossier}/documents/{docId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<CabinetDossierDetailDto> uploadDossierDocument(
+            @PathVariable String numeroDossier,
+            @PathVariable Long docId,
+            @RequestParam("file") MultipartFile file
+    ) {
+        return ResponseEntity.ok(onboardingService.uploadDocument(numeroDossier, docId, file));
     }
 
     @PostMapping("/api/public/onboarding/activate")

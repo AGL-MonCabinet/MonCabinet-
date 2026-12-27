@@ -1,4 +1,10 @@
 import type { StyleSpecification } from 'maplibre-gl';
+import { setWorkerUrl } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+
+if (typeof window !== 'undefined' && typeof setWorkerUrl === 'function') {
+  setWorkerUrl(maplibreWorkerUrl);
+}
 
 const OPENFREEMAP_POSITRON_STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
@@ -20,49 +26,49 @@ async function loadBaseStyle(): Promise<StyleSpecification> {
 }
 
 const LIGHT_PALETTE = {
-  background: '#F4F8F7',
-  park: '#D8EFE6',
-  wood: '#CDE8DD',
-  residential: '#EBF3F0',
-  water: '#A7DDD8',
-  waterLine: '#84CCC6',
-  building: '#DFECE7',
-  buildingOutline: '#C4DBD4',
+  background: '#EFF4F2',
+  park: '#C8E6D9',
+  wood: '#B7DEC9',
+  residential: '#E4EDE9',
+  water: '#7CC7C2',
+  waterLine: '#56AFA9',
+  building: '#D3E1DC',
+  buildingOutline: '#B3C9C2',
   motorwayInner: '#1B787B',
   motorwayCasing: '#FFFFFF',
   majorRoadInner: '#FFFFFF',
-  majorRoadCasing: '#BDD7D2',
+  majorRoadCasing: '#A8C5BE',
   minorRoad: '#FFFFFF',
-  minorRoadCasing: '#DCE8E4',
-  railway: '#A9C2BC',
-  boundary: '#006C4A',
-  labelPrimary: '#10264A',
-  labelSecondary: '#2F4F4F',
-  labelWater: '#0F6E69',
+  minorRoadCasing: '#D2E0DC',
+  railway: '#92AFA8',
+  boundary: '#1B787B',
+  labelPrimary: '#10211C',
+  labelSecondary: '#314740',
+  labelWater: '#0C585B',
   labelHalo: '#FFFFFF',
 };
 
 const DARK_PALETTE = {
-  background: '#0D1412',
-  park: '#122922',
-  wood: '#0F241E',
-  residential: '#121C19',
-  water: '#0A282A',
-  waterLine: '#113A3D',
-  building: '#172521',
-  buildingOutline: '#243832',
-  motorwayInner: '#15966A',
-  motorwayCasing: '#08120F',
-  majorRoadInner: '#213731',
-  majorRoadCasing: '#0E1916',
-  minorRoad: '#182823',
-  minorRoadCasing: '#101B18',
-  railway: '#2D473F',
-  boundary: '#58B894',
-  labelPrimary: '#EAF4F1',
-  labelSecondary: '#A8C5BC',
-  labelWater: '#6FE3B5',
-  labelHalo: '#0D1412',
+  background: '#0F1516',
+  park: '#15342B',
+  wood: '#112B23',
+  residential: '#141D1E',
+  water: '#0C3538',
+  waterLine: '#1A5A5E',
+  building: '#1D292B',
+  buildingOutline: '#2B3D40',
+  motorwayInner: '#3AA39C',
+  motorwayCasing: '#0A1415',
+  majorRoadInner: '#2B3F42',
+  majorRoadCasing: '#121C1D',
+  minorRoad: '#1F2C2E',
+  minorRoadCasing: '#131A1B',
+  railway: '#385450',
+  boundary: '#76DCB4',
+  labelPrimary: '#F3F7F5',
+  labelSecondary: '#B2C8C2',
+  labelWater: '#76DCB4',
+  labelHalo: '#0F1516',
 };
 
 export async function getMonCabinetVectorStyle(mode: 'light' | 'dark'): Promise<StyleSpecification> {

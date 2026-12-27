@@ -1,14 +1,20 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  ArrowUpDown,
+  BadgeCheck,
+  Bookmark,
+  Download,
   FileText,
   History,
+  MessageSquare,
   Phone,
   Plus,
   Search,
   ShieldCheck,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatDateFr, formatDateTimeFr } from '../../lib/format';
@@ -16,10 +22,54 @@ import { useAuthStore } from '../../stores/authStore';
 import type { Patient, PatientAdminDetail, Sexe } from '../../types/api';
 import { Badge, RdvStatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { Avatar, EmptyState, ErrorState, Pagination, Skeleton } from '../../components/ui/DataFeedback';
+import { Avatar, EmptyState, ErrorState, Pagination } from '../../components/ui/DataFeedback';
 import { Input, Select } from '../../components/ui/FormControls';
 import { Modal } from '../../components/ui/Modal';
+import { Card } from '../../components/ui/shadcn/card';
+import { Skeleton } from '../../components/ui/shadcn/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/ui/shadcn/table';
 import { toast } from '../../components/ui/Toast';
+
+type SortKey = 'nom' | 'derniereVisite';
+type SortDir = 'asc' | 'desc';
+
+function exportPatientsCsv(rows: Patient[]) {
+  const header = ['Nom complet', 'Sexe', 'Date de naissance', 'Téléphone', 'Email', 'Assurance', 'Numéro assuré', 'Dernière visite', 'Rappel SMS'];
+  const escape = (val: string | null | undefined) => {
+    const s = (val ?? '').replace(/"/g, '""');
+    return `"${s}"`;
+  };
+  const lines = [
+    header.join(';'),
+    ...rows.map((p) =>
+      [
+        escape(p.nomComplet),
+        escape(p.sexe),
+        escape(p.dateNaissance),
+        escape(p.telephone),
+        escape(p.email),
+        escape(p.assuranceNom),
+        escape(p.assuranceNumero),
+        escape(p.derniereVisite),
+        escape(p.rappelSmsActif ? 'Actif' : 'Inactif'),
+      ].join(';')
+    ),
+  ];
+  const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `patients-moncabinet-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function PatientsPage() {
   const hasRole = useAuthStore((s) => s.hasRole);
@@ -36,6 +86,10 @@ export function PatientsPage() {
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [sortKey, setSortKey] = useState<SortKey>('nom');
+  const [sortDir, setSortDir] = useState<SortDir>('asc');
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   // Create / Edit Modal
   const [formOpen, setFormOpen] = useState(false);
@@ -55,7 +109,7 @@ export function PatientsPage() {
     consentementDonnees: true,
   });
 
-  // Admin Detail Sheet
+  // Admin Detail Modal
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<PatientAdminDetail | null>(null);
@@ -78,6 +132,7 @@ export function PatientsPage() {
       setPatients(res.content);
       setTotalPages(Math.max(1, res.totalPages));
       setTotalElements(res.totalElements);
+      setSelectedIds([]);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -88,6 +143,38 @@ export function PatientsPage() {
   useEffect(() => {
     void load(page, search, statutFilter);
   }, [page, statutFilter]);
+
+  const sortedPatients = useMemo(() => {
+    const copy = [...patients];
+    copy.sort((a, b) => {
+      if (sortKey === 'nom') {
+        const cmp = a.nomComplet.localeCompare(b.nomComplet, 'fr');
+        return sortDir === 'asc' ? cmp : -cmp;
+      }
+      const da = a.derniereVisite ? new Date(a.derniereVisite).getTime() : 0;
+      const db = b.derniereVisite ? new Date(b.derniereVisite).getTime() : 0;
+      return sortDir === 'asc' ? da - db : db - da;
+    });
+    return copy;
+  }, [patients, sortKey, sortDir]);
+
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir('asc');
+    }
+  };
+
+  const allSelected = sortedPatients.length > 0 && selectedIds.length === sortedPatients.length;
+  const toggleAll = () => {
+    if (allSelected) setSelectedIds([]);
+    else setSelectedIds(sortedPatients.map((p) => p.id));
+  };
+  const toggleOne = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -173,51 +260,75 @@ export function PatientsPage() {
     }
   };
 
+  const selectedRows = sortedPatients.filter((p) => selectedIds.includes(p.id));
+
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in motion-reduce:animate-none">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-light-border bg-light-surface p-5 dark:border-dark-border dark:bg-dark-surface sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-light-text-primary dark:text-dark-text-primary">
-            Répertoire Patients
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+            Patients
           </h1>
-          <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">
-            {totalElements} fiches administratives indexées · Conforme Loi 2013-450.
+          <p className="mt-1 text-sm text-muted-foreground">
+            {totalElements} fiche{totalElements > 1 ? 's' : ''} administrative{totalElements > 1 ? 's' : ''} · Conforme Loi 2013-450
           </p>
         </div>
-        {canWrite && (
-          <Button variant="primary" icon={<UserPlus className="h-4 w-4" />} onClick={openCreate}>
-            Nouveau patient
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {sortedPatients.length > 0 && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-9"
+              icon={<Download className="h-4 w-4" />}
+              onClick={() => {
+                exportPatientsCsv(selectedRows.length > 0 ? selectedRows : sortedPatients);
+                toast.success('Export CSV prêt', `${selectedRows.length > 0 ? selectedRows.length : sortedPatients.length} ligne(s) exportée(s).`);
+              }}
+            >
+              Exporter CSV
+            </Button>
+          )}
+          {canWrite && (
+            <Button
+              size="sm"
+              variant="primary"
+              className="h-9"
+              icon={<UserPlus className="h-4 w-4" />}
+              onClick={openCreate}
+            >
+              Nouveau patient
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Search & Filters */}
-      <div className="card-surface flex flex-col justify-between gap-3 p-4 md:flex-row md:items-center">
+      {/* Toolbar */}
+      <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <form
           onSubmit={(e) => {
             e.preventDefault();
             setPage(0);
             void load(0, search, statutFilter);
           }}
-          className="flex flex-1 items-center gap-2"
+          className="flex flex-1 items-center gap-2 md:max-w-md"
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
-              type="text"
+              type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Rechercher par nom, téléphone ou assurance..."
-              className="w-full rounded-xl border border-light-border bg-light-surface py-2 pl-9 pr-3 text-sm dark:border-dark-border dark:bg-dark-surface"
+              placeholder="Rechercher nom, téléphone, assurance..."
+              className="h-9 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-ring/20"
             />
           </div>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" size="sm" variant="secondary" className="h-9">
             Filtrer
           </Button>
         </form>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex h-9 items-center self-start rounded-lg bg-muted p-1 md:self-auto">
           {[
             { value: '', label: 'Tous' },
             { value: 'ACTIF', label: 'Actifs' },
@@ -230,10 +341,10 @@ export function PatientsPage() {
                 setStatutFilter(tab.value);
                 setPage(0);
               }}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                 statutFilter === tab.value
-                  ? 'bg-light-primary text-white dark:bg-dark-primary dark:text-dark-bg'
-                  : 'bg-light-surface-2 text-light-text-secondary hover:text-light-text-primary dark:bg-dark-surface-2 dark:text-dark-text-secondary'
+                  ? 'bg-background text-foreground shadow-subtle'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               {tab.label}
@@ -242,14 +353,44 @@ export function PatientsPage() {
         </div>
       </div>
 
+      {/* Bulk actions bar */}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/60 px-4 py-2.5 text-sm">
+          <span className="font-medium text-foreground">
+            {selectedIds.length} patient{selectedIds.length > 1 ? 's' : ''} sélectionné{selectedIds.length > 1 ? 's' : ''}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<Download className="h-3.5 w-3.5" />}
+              onClick={() => {
+                exportPatientsCsv(selectedRows);
+                toast.success('Sélection exportée', `${selectedRows.length} fiche(s) exportée(s).`);
+              }}
+            >
+              Exporter la sélection
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<X className="h-3.5 w-3.5" />}
+              onClick={() => setSelectedIds([])}
+            >
+              Effacer
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       {loading && patients.length === 0 ? (
-        <Skeleton className="h-72 w-full" />
+        <Skeleton className="h-80 w-full rounded-xl" />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void load()} />
       ) : patients.length === 0 ? (
         <EmptyState
-          icon={<Users className="h-7 w-7" />}
+          icon={<Users className="h-6 w-6" />}
           title="Aucun patient trouvé"
           description="Aucun dossier administratif ne correspond à votre recherche."
           action={
@@ -261,66 +402,106 @@ export function PatientsPage() {
           }
         />
       ) : (
-        <div className="card-surface overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
-                <tr>
-                  <th className="px-4 py-3">Patient</th>
-                  <th className="px-4 py-3">Contact</th>
-                  <th className="px-4 py-3">Assurance</th>
-                  <th className="px-4 py-3">Dernière visite</th>
-                  <th className="px-4 py-3">Statut</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-light-border dark:divide-dark-border">
-                {patients.map((p) => (
-                  <tr
-                    key={p.id}
-                    className="hover:bg-light-surface-2/40 dark:hover:bg-dark-surface-2/40"
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="Tout sélectionner"
+                    checked={allSelected}
+                    onChange={toggleAll}
+                    className="h-4 w-4 rounded border-input accent-primary"
+                  />
+                </TableHead>
+                <TableHead>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('nom')}
+                    className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    <td className="px-4 py-3">
+                    Patient
+                    <ArrowUpDown className="h-3.5 w-3.5" />
+                  </button>
+                </TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead>Assurance</TableHead>
+                <TableHead>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('derniereVisite')}
+                    className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    Dernière visite
+                    <ArrowUpDown className="h-3.5 w-3.5" />
+                  </button>
+                </TableHead>
+                <TableHead>Statut</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sortedPatients.map((p) => {
+                const isSelected = selectedIds.includes(p.id);
+                return (
+                  <TableRow key={p.id} data-state={isSelected ? 'selected' : undefined}>
+                    <TableCell>
+                      <input
+                        type="checkbox"
+                        aria-label={`Sélectionner ${p.nomComplet}`}
+                        checked={isSelected}
+                        onChange={() => toggleOne(p.id)}
+                        className="h-4 w-4 rounded border-input accent-primary"
+                      />
+                    </TableCell>
+                    <TableCell>
                       <div className="flex items-center gap-3">
-                        <Avatar name={p.nomComplet} size="sm" />
-                        <div>
-                          <p className="font-semibold text-light-text-primary dark:text-dark-text-primary">
-                            {p.nomComplet}
-                          </p>
-                          <p className="text-xs text-light-text-muted">
+                        <Avatar id={p.id} name={p.nomComplet} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">{p.nomComplet}</p>
+                          <p className="text-xs text-muted-foreground">
                             {p.sexe ?? '—'} · {p.dateNaissance ? formatDateFr(p.dateNaissance) : 'Âge NC'}
                           </p>
                         </div>
                       </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="flex items-center gap-1.5 font-mono text-xs text-light-text-primary dark:text-dark-text-primary">
-                        <Phone className="h-3 w-3 text-light-primary" /> {p.telephone}
+                    </TableCell>
+                    <TableCell>
+                      <p className="flex items-center gap-1.5 font-mono text-xs text-foreground tabular-nums">
+                        <Phone className="h-3 w-3 text-muted-foreground" /> {p.telephone}
                       </p>
-                      <p className="text-xs text-light-text-muted">{p.email ?? '—'}</p>
-                    </td>
-                    <td className="px-4 py-3">
+                      <p className="truncate text-xs text-muted-foreground">{p.email ?? '—'}</p>
+                    </TableCell>
+                    <TableCell>
                       {p.assuranceNom ? (
                         <div>
-                          <Badge tone="violet">{p.assuranceNom}</Badge>
-                          <p className="mt-0.5 font-mono text-[11px] text-light-text-muted">
+                          <Badge variant="outline">
+                            <Bookmark data-icon="inline-start" />
+                            {p.assuranceNom}
+                          </Badge>
+                          <p className="mt-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
                             {p.assuranceNumero}
                           </p>
                         </div>
                       ) : (
-                        <span className="text-xs text-light-text-muted">Aucune mutuelle</span>
+                        <span className="text-xs text-muted-foreground">Aucune mutuelle</span>
                       )}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-light-text-secondary dark:text-dark-text-secondary">
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground tabular-nums">
                       {p.derniereVisite ? formatDateFr(p.derniereVisite) : 'Première visite'}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge tone={p.rappelSmsActif ? 'success' : 'neutral'}>
-                        {p.rappelSmsActif ? 'SMS Actif' : 'Standard'}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={p.rappelSmsActif ? 'secondary' : 'outline'}>
+                        {p.rappelSmsActif ? (
+                          <BadgeCheck data-icon="inline-start" />
+                        ) : (
+                          <MessageSquare data-icon="inline-start" />
+                        )}
+                        {p.rappelSmsActif ? 'SMS actif' : 'Standard'}
                       </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-1.5">
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1.5">
                         {!hasRole('CAISSIERE') || canWrite || isDoctor ? (
                           <Button size="sm" variant="secondary" onClick={() => void openDetail(p.id)}>
                             Fiche
@@ -338,20 +519,20 @@ export function PatientsPage() {
                             icon={<FileText className="h-3.5 w-3.5" />}
                             onClick={() => navigate(`/pro/dossiers/${p.id}`)}
                           >
-                            Dossier médical
+                            Dossier
                           </Button>
                         )}
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="border-t border-light-border p-4 dark:border-dark-border">
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+          <div className="border-t border-border px-4 py-3">
             <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Modal: Create/Edit Patient */}
@@ -424,10 +605,11 @@ export function PatientsPage() {
               onChange={(e) => setForm({ ...form, assuranceNumero: e.target.value })}
             />
           </div>
-          <div className="flex flex-wrap gap-6 rounded-xl bg-light-surface-2 p-3 text-xs dark:bg-dark-surface-2">
+          <div className="flex flex-wrap gap-6 rounded-lg border border-border bg-muted/40 p-3 text-xs">
             <label className="flex items-center gap-2 font-medium">
               <input
                 type="checkbox"
+                className="accent-primary"
                 checked={form.rappelSmsActif}
                 onChange={(e) => setForm({ ...form, rappelSmsActif: e.target.checked })}
               />
@@ -436,6 +618,7 @@ export function PatientsPage() {
             <label className="flex items-center gap-2 font-medium">
               <input
                 type="checkbox"
+                className="accent-primary"
                 checked={form.consentementDonnees}
                 onChange={(e) => setForm({ ...form, consentementDonnees: e.target.checked })}
               />
@@ -465,23 +648,23 @@ export function PatientsPage() {
           <Skeleton className="h-64 w-full" />
         ) : (
           <div className="space-y-5">
-            <div className="grid gap-4 rounded-xl bg-light-surface-2 p-4 sm:grid-cols-3 dark:bg-dark-surface-2">
+            <div className="grid gap-4 rounded-lg border border-border bg-muted/40 p-4 sm:grid-cols-3">
               <div>
-                <p className="text-[11px] uppercase text-light-text-muted">Coordonnées</p>
-                <p className="mt-1 font-mono text-sm font-semibold">{detail.patient.telephone}</p>
-                <p className="text-xs text-light-text-secondary">{detail.patient.email ?? 'Sans email'}</p>
-                <p className="text-xs text-light-text-secondary">{detail.patient.adresse ?? 'Adresse NC'}</p>
+                <p className="text-xs font-medium text-muted-foreground">Coordonnées</p>
+                <p className="mt-1 font-mono text-sm font-medium tabular-nums">{detail.patient.telephone}</p>
+                <p className="text-xs text-muted-foreground">{detail.patient.email ?? 'Sans email'}</p>
+                <p className="text-xs text-muted-foreground">{detail.patient.adresse ?? 'Adresse NC'}</p>
               </div>
               <div>
-                <p className="text-[11px] uppercase text-light-text-muted">Couverture santé</p>
-                <p className="mt-1 text-sm font-semibold">{detail.patient.assuranceNom ?? 'Patient privé'}</p>
-                <p className="font-mono text-xs text-light-text-secondary">
+                <p className="text-xs font-medium text-muted-foreground">Couverture santé</p>
+                <p className="mt-1 text-sm font-medium">{detail.patient.assuranceNom ?? 'Patient privé'}</p>
+                <p className="font-mono text-xs text-muted-foreground tabular-nums">
                   {detail.patient.assuranceNumero ?? '—'}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] uppercase text-light-text-muted">Conformité données</p>
-                <div className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-light-primary dark:text-dark-primary">
+                <p className="text-xs font-medium text-muted-foreground">Conformité données</p>
+                <div className="mt-1 flex items-center gap-1.5 text-xs font-medium text-primary">
                   <ShieldCheck className="h-4 w-4" />
                   {detail.patient.consentementDonnees ? 'Consentement recueilli' : 'Consentement en attente'}
                 </div>
@@ -502,42 +685,42 @@ export function PatientsPage() {
             </div>
 
             <div>
-              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase text-light-text-muted">
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <History className="h-3.5 w-3.5" /> Historique des rendez-vous ({detail.rendezVous.length})
               </h3>
-              <div className="max-h-48 divide-y divide-light-border overflow-y-auto rounded-xl border border-light-border dark:divide-dark-border dark:border-dark-border">
+              <div className="max-h-48 divide-y divide-border overflow-y-auto rounded-lg border border-border">
                 {detail.rendezVous.map((r) => (
                   <div key={r.id} className="flex items-center justify-between px-3 py-2 text-xs">
                     <div>
-                      <span className="font-mono font-semibold">{formatDateFr(r.dateRdv)}</span> ·{' '}
+                      <span className="font-mono font-medium tabular-nums">{formatDateFr(r.dateRdv)}</span> ·{' '}
                       <span>{r.praticienNomComplet}</span> ·{' '}
-                      <span className="text-light-text-secondary">{r.motifLibelle}</span>
+                      <span className="text-muted-foreground">{r.motifLibelle}</span>
                     </div>
                     <RdvStatusBadge statut={r.statut} />
                   </div>
                 ))}
                 {detail.rendezVous.length === 0 && (
-                  <p className="p-3 text-xs text-light-text-muted">Aucun rendez-vous enregistré.</p>
+                  <p className="p-3 text-xs text-muted-foreground">Aucun rendez-vous enregistré.</p>
                 )}
               </div>
             </div>
 
             <div>
-              <h3 className="mb-2 text-xs font-bold uppercase text-light-text-muted">
-                Journal d'audit Loi 2013-450 ({detail.accesDossier.length})
+              <h3 className="mb-2 text-xs font-medium text-muted-foreground">
+                Journal d’audit Loi 2013-450 ({detail.accesDossier.length})
               </h3>
-              <div className="max-h-40 divide-y divide-light-border overflow-y-auto rounded-xl border border-light-border dark:divide-dark-border dark:border-dark-border">
+              <div className="max-h-40 divide-y divide-border overflow-y-auto rounded-lg border border-border">
                 {detail.accesDossier.map((a) => (
                   <div key={a.id} className="flex items-center justify-between px-3 py-2 text-[11px]">
                     <span>
-                      <strong>{a.utilisateurNom}</strong> ({a.utilisateurRoles}) — {a.action}
+                      <strong className="font-medium">{a.utilisateurNom}</strong> ({a.utilisateurRoles}) — {a.action}
                       {a.details ? ` · ${a.details}` : ''}
                     </span>
-                    <span className="font-mono text-light-text-muted">{formatDateTimeFr(a.dateAcces)}</span>
+                    <span className="font-mono text-muted-foreground tabular-nums">{formatDateTimeFr(a.dateAcces)}</span>
                   </div>
                 ))}
                 {detail.accesDossier.length === 0 && (
-                  <p className="p-3 text-xs text-light-text-muted">Aucun accès audité pour l'instant.</p>
+                  <p className="p-3 text-xs text-muted-foreground">Aucun accès audité pour l’instant.</p>
                 )}
               </div>
             </div>

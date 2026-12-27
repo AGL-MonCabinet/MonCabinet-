@@ -9,6 +9,7 @@ import { usePatientStore } from '../../stores/patientStore';
 import { toast } from '../../stores/toastStore';
 import { PublicDoctorDetail } from '../../types/api';
 import { ErrorState, Skeleton } from '../../components/ui/DataFeedback';
+import { UserAvatar } from '../../components/ui/UserAvatar';
 
 export const PatientDoctorDetailPage: React.FC = () => {
   const { doctorId } = useParams();
@@ -57,7 +58,6 @@ export const PatientDoctorDetailPage: React.FC = () => {
   const { praticien: doctor, cabinet, motifs } = data;
   const meta = getDoctorHighlights(doctor);
   const isFav = favoriteDoctorIds.includes(doctor.id);
-  const initials = `${doctor.prenom.replace(/^Dr\.?\s*/i, '')[0] || 'D'}${doctor.nom[0] || 'M'}`.toUpperCase();
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
@@ -90,9 +90,7 @@ export const PatientDoctorDetailPage: React.FC = () => {
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 sm:p-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-start gap-4 sm:gap-5">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-lg font-semibold text-white dark:bg-zinc-100 dark:text-zinc-950">
-              {initials}
-            </div>
+            <UserAvatar id={doctor.id} name={doctor.nomComplet} size="xl" />
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                 <span className="font-medium text-zinc-800 dark:text-zinc-200">{doctor.specialite}</span>

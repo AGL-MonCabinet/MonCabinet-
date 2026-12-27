@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { Activity, Bookmark as BookmarkIcon, Thermometer } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FolderOpen, Plus, Search, Stethoscope } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
@@ -65,7 +66,7 @@ export function ConsultationHistoryPage() {
 
       <div className="card-surface p-4">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted dark:text-dark-text-muted" />
           <input
             type="text"
             value={search}
@@ -96,9 +97,9 @@ export function ConsultationHistoryPage() {
                     <span className="font-mono text-xs font-bold text-light-primary dark:text-dark-primary">
                       {formatDateTimeFr(c.dateConsultation)}
                     </span>
-                    {c.typeConsultation && <Badge tone="info">{c.typeConsultation}</Badge>}
-                    {c.tensionArterielle && <Badge tone="neutral">TA {c.tensionArterielle}</Badge>}
-                    {c.temperatureC && <Badge tone="neutral">{c.temperatureC}°C</Badge>}
+                    {c.typeConsultation && <Badge variant="secondary"><BookmarkIcon data-icon="inline-start" />{c.typeConsultation}</Badge>}
+                    {c.tensionArterielle && <Badge variant="outline"><Activity data-icon="inline-start" />TA {c.tensionArterielle}</Badge>}
+                    {c.temperatureC && <Badge variant="outline"><Thermometer data-icon="inline-start" />{c.temperatureC}°C</Badge>}
                   </div>
                   <h3 className="mt-1 font-display text-base font-bold text-light-text-primary dark:text-dark-text-primary">
                     {c.patientNomComplet} — {c.motif}

@@ -15,6 +15,7 @@ import {
   buildDemoDoctorDetail,
   buildDemoSlotsForDoctor,
 } from './patientDiscovery';
+import { simulateUiTestApi, UI_TEST_MODE_ENABLED } from './uiTestApi';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -531,7 +532,7 @@ export async function apiFetch<T>(
   retryOn401 = true
 ): Promise<T> {
   const { accessToken } = useAuthStore.getState();
-  if (accessToken === DEMO_PATIENT_ACCESS_TOKEN) {
+  if (UI_TEST_MODE_ENABLED && accessToken === DEMO_PATIENT_ACCESS_TOKEN) {
     const method = (options.method || 'GET').toUpperCase();
     const isDemoMutation = path === '/api/patient/rappel-sms'
       || path === '/api/patient/profil'
@@ -541,6 +542,14 @@ export async function apiFetch<T>(
     if (demoResult !== undefined || isDemoMutation) {
       return demoResult as T;
     }
+  }
+  if (UI_TEST_MODE_ENABLED) {
+    const result = await simulateUiTestApi(path, options);
+    useNetworkStore.getState().setStatus('online');
+    if (result.kind === 'error') {
+      throw new ApiClientError(result.status, result.code, result.message);
+    }
+    return result.value as T;
   }
   const network = useNetworkStore.getState();
   const headers = new Headers(options.headers);
@@ -595,9 +604,9 @@ export async function apiFetch<T>(
 }
 
 export async function downloadPdf(path: string, filename: string): Promise<void> {
-  if (useAuthStore.getState().accessToken === DEMO_PATIENT_ACCESS_TOKEN) {
+  if (UI_TEST_MODE_ENABLED) {
     const blob = new Blob([
-      'Ordonnance de demonstration\n\nPatient : Awa Koné\nMedicament : Paracetamol 1000 mg\nPosologie : 1 comprimé après les repas',
+      `Document de démonstration MonCabinet\n\n${filename}\n\nCe fichier est généré localement pour tester l’interface. Aucune donnée ni requête ne vient du backend.\n\nRéférence : ${path}`,
     ], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -615,6 +624,25 @@ export async function downloadPdf(path: string, filename: string): Promise<void>
   });
   if (!res.ok) {
     throw new ApiClientError(res.status, 'PDF_ERROR', 'Impossible de télécharger le document PDF.');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function downloadAuthenticatedFile(path: string, filename: string): Promise<void> {
+  const { accessToken } = useAuthStore.getState();
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+  });
+  if (!res.ok) {
+    throw new ApiClientError(res.status, 'DOWNLOAD_ERROR', 'Impossible de télécharger ce fichier.');
   }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);

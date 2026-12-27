@@ -42,6 +42,27 @@ export interface AuthResponse {
   user: UserProfile;
 }
 
+export interface AppNotification {
+  id: number;
+  title: string;
+  message: string;
+  category: 'rdv' | 'plateforme' | 'info';
+  createdAt: string;
+  read: boolean;
+  actionTo: string | null;
+}
+
+export interface PlatformSettings {
+  cabinetRegistrationEnabled: boolean;
+  supportEmail: string;
+  updatedAt: string;
+}
+
+export interface PublicPlatformSettings {
+  cabinetRegistrationEnabled: boolean;
+  supportEmail: string;
+}
+
 export interface CabinetSummary {
   id: number;
   slug: string;
@@ -548,6 +569,8 @@ export interface CabinetDocumentDto {
   description: string | null;
   nomFichier: string | null;
   tailleLabel: string | null;
+  contentType: string | null;
+  fichierDisponible: boolean;
   statut: StatutDocumentDossier;
   commentaire: string | null;
 }
@@ -572,6 +595,8 @@ export interface CabinetDossierDetail {
   ville: string;
   telephonePro: string;
   emailPro: string;
+  horaires: string | null;
+  dateCreationEtablissement: string | null;
   responsableMedicoLegal: string | null;
   numeroDossier: string;
   statut: StatutDossierCabinet;
@@ -585,6 +610,9 @@ export interface CabinetDossierDetail {
   promoteurTelephone: string | null;
   promoteurEmail: string | null;
   promoteurCni: string | null;
+  numeroOrdre: string | null;
+  cguAcceptees: boolean;
+  cguAccepteesLe: string | null;
   passwordAccountActivated: boolean;
   motifDecision: string | null;
   verifiePar: string | null;

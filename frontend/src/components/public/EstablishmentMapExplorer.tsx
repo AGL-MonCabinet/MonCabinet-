@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Badge } from '../ui/shadcn/badge';
 import { useQuery } from '@tanstack/react-query';
-import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import { Circle, MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import L from 'leaflet';
 import '@maplibre/maplibre-gl-leaflet';
@@ -14,7 +15,6 @@ import {
   Navigation,
   Plus,
   ShieldCheck,
-  Stethoscope,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -109,10 +109,14 @@ function MonCabinetVectorLayer({
   onFallback: () => void;
 }) {
   const map = useMap();
+  const onReadyRef = useRef(onReady);
+  const onFallbackRef = useRef(onFallback);
+  onReadyRef.current = onReady;
+  onFallbackRef.current = onFallback;
 
   useEffect(() => {
     if (!supportsWebGL() || typeof (L as unknown as { maplibreGL?: unknown }).maplibreGL !== 'function') {
-      onFallback();
+      onFallbackRef.current();
       return;
     }
 
@@ -122,16 +126,36 @@ function MonCabinetVectorLayer({
     void getMonCabinetVectorStyle(mode)
       .then((style) => {
         if (cancelled) return;
-        glLayer = L.maplibreGL({
+        const created = L.maplibreGL({
           style,
           interactive: false,
           attributionControl: false,
         });
-        glLayer.addTo(map);
-        onReady();
+        glLayer = created;
+        created.addTo(map);
+        const mlMap = (created as unknown as {
+          getMaplibreMap?: () => {
+            on: (event: string, cb: () => void) => void;
+            loaded?: () => boolean;
+          };
+        }).getMaplibreMap?.();
+        if (mlMap) {
+          if (mlMap.loaded?.()) {
+            onReadyRef.current();
+          } else {
+            mlMap.on('load', () => {
+              if (!cancelled) onReadyRef.current();
+            });
+            mlMap.on('error', () => {
+              if (!cancelled) onFallbackRef.current();
+            });
+          }
+        } else {
+          onReadyRef.current();
+        }
       })
       .catch(() => {
-        if (!cancelled) onFallback();
+        if (!cancelled) onFallbackRef.current();
       });
 
     return () => {
@@ -140,7 +164,7 @@ function MonCabinetVectorLayer({
         map.removeLayer(glLayer);
       }
     };
-  }, [map, mode, onFallback, onReady]);
+  }, [map, mode]);
 
   return null;
 }
@@ -157,28 +181,36 @@ function MapViewport({
   hubFocus: { center: [number, number]; zoom: number } | null;
 }) {
   const map = useMap();
+  const hasFittedRef = useRef(false);
 
   useEffect(() => {
     if (selected) {
-      map.flyTo([selected.latitude, selected.longitude], 15, { duration: 0.6 });
+      const currentZoom = typeof map.getZoom === 'function' ? map.getZoom() : 14;
+      map.flyTo([selected.latitude, selected.longitude], Math.max(currentZoom, 14), {
+        duration: 0.45,
+        easeLinearity: 0.25,
+      });
       return;
     }
     if (visitor) {
-      map.flyTo(visitor, 14, { duration: 0.6 });
+      map.flyTo(visitor, 14, { duration: 0.45, easeLinearity: 0.25 });
       return;
     }
     if (hubFocus) {
-      map.flyTo(hubFocus.center, hubFocus.zoom, { duration: 0.6 });
+      map.flyTo(hubFocus.center, hubFocus.zoom, { duration: 0.45, easeLinearity: 0.25 });
       return;
     }
+    if (hasFittedRef.current) return;
     if (establishments.length === 1) {
-      map.flyTo([establishments[0].latitude, establishments[0].longitude], 13, { duration: 0.6 });
+      hasFittedRef.current = true;
+      map.setView([establishments[0].latitude, establishments[0].longitude], 13);
       return;
     }
     if (establishments.length > 1) {
+      hasFittedRef.current = true;
       map.fitBounds(
         establishments.map((entry) => [entry.latitude, entry.longitude] as [number, number]),
-        { padding: [45, 45], maxZoom: 13, animate: true }
+        { padding: [60, 60], maxZoom: 13, animate: false }
       );
       return;
     }
@@ -211,26 +243,26 @@ function CustomZoomControls({
         onClick={onLocate}
         disabled={locating}
         title="Me localiser en Côte d'Ivoire"
-        className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 text-[#1B787B] shadow-md backdrop-blur transition hover:bg-[#E7F1F1] disabled:opacity-60 dark:bg-dark-surface-container-high/95 dark:text-[#6fe3b5] dark:hover:bg-dark-primary-container"
+        className="flex h-10 w-10 items-center justify-center rounded-xl border border-black/[0.06] bg-white/85 text-[#1B787B] shadow-md backdrop-blur-md transition hover:bg-white disabled:opacity-60 dark:border-white/10 dark:bg-[#0e1011]/85 dark:text-[#76dcb4] dark:hover:bg-[#171c1b]"
       >
-        <LocateFixed className="h-5 w-5" />
+        <LocateFixed className="h-4 w-4" />
         <span className="sr-only">{locating ? 'Localisation en cours' : 'Me localiser'}</span>
       </button>
       <button
         type="button"
         onClick={onResetAbidjan}
         title="Recentrer sur Abidjan"
-        className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 text-[#1B787B] shadow-md backdrop-blur transition hover:bg-[#E7F1F1] dark:bg-dark-surface-container-high/95 dark:text-[#6fe3b5] dark:hover:bg-dark-primary-container"
+        className="flex h-10 w-10 items-center justify-center rounded-xl border border-black/[0.06] bg-white/85 text-[#1B787B] shadow-md backdrop-blur-md transition hover:bg-white dark:border-white/10 dark:bg-[#0e1011]/85 dark:text-[#76dcb4] dark:hover:bg-[#171c1b]"
       >
-        <MapPin className="h-5 w-5" />
+        <MapPin className="h-4 w-4" />
         <span className="sr-only">Vue générale d’Abidjan</span>
       </button>
-      <div className="flex flex-col overflow-hidden rounded-xl bg-white/95 shadow-md backdrop-blur dark:bg-dark-surface-container-high/95">
+      <div className="flex flex-col overflow-hidden rounded-xl border border-black/[0.06] bg-white/85 shadow-md backdrop-blur-md dark:border-white/10 dark:bg-[#0e1011]/85">
         <button
           type="button"
           onClick={() => map.zoomIn?.()}
           aria-label="Zoomer"
-          className="flex h-9 w-10 items-center justify-center text-[#10264a] transition hover:bg-[#E7F1F1] dark:text-white dark:hover:bg-dark-primary-container"
+          className="flex h-9 w-10 items-center justify-center text-[#17231f] transition hover:bg-[#1B787B]/10 dark:text-[#f1f5f3] dark:hover:bg-[#76dcb4]/10"
         >
           <Plus className="h-4 w-4" />
         </button>
@@ -238,7 +270,7 @@ function CustomZoomControls({
           type="button"
           onClick={() => map.zoomOut?.()}
           aria-label="Dézoomer"
-          className="flex h-9 w-10 items-center justify-center border-t border-slate-200/80 text-[#10264a] transition hover:bg-[#E7F1F1] dark:border-dark-outline-variant dark:text-white dark:hover:bg-dark-primary-container"
+          className="flex h-9 w-10 items-center justify-center border-t border-black/[0.06] text-[#17231f] transition hover:bg-[#1B787B]/10 dark:border-white/10 dark:text-[#f1f5f3] dark:hover:bg-[#76dcb4]/10"
         >
           <Minus className="h-4 w-4" />
         </button>
@@ -249,14 +281,21 @@ function CustomZoomControls({
 
 export function EstablishmentMapExplorer() {
   const resolvedAppTheme = useThemeStore((s) => s.resolved);
-  const [mapTheme] = useState<MapThemeId>('voyager');
-  const [vectorActive, setVectorActive] = useState(false);
+  const [mapTheme] = useState<MapThemeId>('auto');
   const [vectorFailed, setVectorFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [visitor, setVisitor] = useState<[number, number] | null>(null);
   const [hubFocus, setHubFocus] = useState<{ center: [number, number]; zoom: number } | null>(null);
   const [locationError, setLocationError] = useState('');
   const [locating, setLocating] = useState(false);
+
+  const handleVectorReady = useCallback(() => {
+    setVectorFailed(false);
+  }, []);
+
+  const handleVectorFallback = useCallback(() => {
+    setVectorFailed(true);
+  }, []);
 
   const vectorMode: 'light' | 'dark' =
     mapTheme === 'dark' || (mapTheme === 'auto' && resolvedAppTheme === 'dark') ? 'dark' : 'light';
@@ -319,9 +358,10 @@ export function EstablishmentMapExplorer() {
     <section id="etablissements-partenaires" className="bg-[#f6f9fb] py-16 dark:bg-dark-surface sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="inline-flex items-center gap-2 rounded-full bg-[#E7F1F1] px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[#1B787B] dark:bg-dark-primary-container dark:text-[#6fe3b5]">
-            <ShieldCheck className="h-3.5 w-3.5" /> Réseau agréé · Côte d&apos;Ivoire uniquement
-          </p>
+          <Badge variant="success">
+            <ShieldCheck data-icon="inline-start" />
+            Réseau agréé · Côte d&apos;Ivoire uniquement
+          </Badge>
           <h2 className="mt-3 font-display text-3xl font-bold leading-tight text-[#10264a] dark:text-white sm:text-4xl">
             Établissements déjà inscrits
           </h2>
@@ -331,32 +371,38 @@ export function EstablishmentMapExplorer() {
         </div>
 
         <div className="mt-9">
-          <div className="moncabinet-map-shell relative overflow-hidden rounded-2xl border border-[#dce4ea] bg-white shadow-sm dark:border-dark-outline-variant">
-            <MapContainer
-              center={ABIDJAN_CENTER}
-              zoom={12}
-              minZoom={6}
-              maxZoom={18}
-              maxBounds={CI_BOUNDS}
-              maxBoundsViscosity={1.0}
-              zoomControl={false}
-              attributionControl={false}
-              scrollWheelZoom
-              className={`establishment-map ${!useVectorBasemap ? rasterFallback.className : ''}`}
-            >
+          <div className="moncabinet-map-shell relative overflow-hidden rounded-2xl border border-light-outline-variant bg-white p-1.5 shadow-sm dark:border-dark-outline-variant dark:bg-[#111113]">
+            <div className="relative overflow-hidden rounded-xl">
+              {/* Floating frosted pill HUD */}
+              <div className="pointer-events-none absolute left-3 top-3 z-[900] inline-flex items-center gap-2 rounded-full border border-black/[0.06] bg-white/85 px-3 py-1.5 text-[11px] font-medium text-[#17231f] shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-[#0e1011]/85 dark:text-[#f1f5f3]">
+                <span className="h-2 w-2 rounded-full bg-[#1B787B] dark:bg-[#76dcb4]" aria-hidden="true" />
+                <span>
+                  {filtered.length} établissement{filtered.length > 1 ? 's' : ''}
+                </span>
+              </div>
+
+              <MapContainer
+                center={ABIDJAN_CENTER}
+                zoom={12}
+                minZoom={6}
+                maxZoom={18}
+                maxBounds={CI_BOUNDS}
+                maxBoundsViscosity={1.0}
+                zoomControl={false}
+                attributionControl={false}
+                scrollWheelZoom
+                className={`establishment-map ${!useVectorBasemap ? rasterFallback.className : ''}`}
+              >
               {useVectorBasemap && (
                 <MonCabinetVectorLayer
                   mode={vectorMode}
-                  onReady={() => setVectorActive(true)}
-                  onFallback={() => {
-                    setVectorActive(false);
-                    setVectorFailed(true);
-                  }}
+                  onReady={handleVectorReady}
+                  onFallback={handleVectorFallback}
                 />
               )}
 
-              {/* Couche raster de secours ou mode Rues OSM explicite */}
-              {(!useVectorBasemap || !vectorActive) && (
+              {/* Couche raster uniquement si le moteur vectoriel est indisponible */}
+              {(!useVectorBasemap || vectorFailed) && (
                 <>
                   <TileLayer
                     key={`raster-${vectorMode}`}
@@ -399,138 +445,109 @@ export function EstablishmentMapExplorer() {
                         setSelectedId(entry.id);
                       },
                     }}
-                  >
-                    <Popup minWidth={255}>
-                      <div className="min-w-[235px]">
-                        {entry.imageUrl ? (
-                          <img
-                            src={entry.imageUrl}
-                            alt=""
-                            className="mb-3 h-28 w-full rounded-lg object-cover"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="mb-3 flex h-24 items-center justify-center rounded-lg bg-[#E7F1F1] text-[#1B787B] dark:bg-dark-primary-container">
-                            <Building2 className="h-8 w-8" />
-                          </div>
-                        )}
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-semibold text-[#10264a] dark:text-white">{entry.nom}</p>
-                          {visitor && (
-                            <span className="shrink-0 rounded-full bg-[#E7F1F1] px-2 py-0.5 text-[10px] font-bold text-[#1B787B]">
-                              {haversineKm(visitor, [entry.latitude, entry.longitude]).toFixed(1)} km
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 text-xs font-medium text-[#1B787B]">
-                          {entry.categorie} · {entry.commune}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{entry.adresse}</p>
-                        {entry.description && (
-                          <p className="mt-1.5 line-clamp-2 text-[11px] text-slate-500 dark:text-slate-400">
-                            {entry.description}
-                          </p>
-                        )}
-                        <p className="mt-2 flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
-                          <Stethoscope className="h-3.5 w-3.5 shrink-0 text-[#1B787B]" /> {entry.specialites.join(', ')}
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <Link
-                            to={`/c/${entry.slug}`}
-                            className="rounded-lg border border-[#1B787B]/30 px-2.5 py-1.5 text-xs font-semibold text-[#1B787B] hover:bg-[#E7F1F1] dark:text-[#6fe3b5]"
-                          >
-                            Voir l’établissement
-                          </Link>
-                          <Link
-                            to={`/reserver?cabinet=${encodeURIComponent(entry.slug)}`}
-                            className="rounded-lg bg-[#1B787B] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#145d5f]"
-                          >
-                            Prendre rendez-vous
-                          </Link>
-                          <a
-                            href={`https://www.openstreetmap.org/?mlat=${entry.latitude}&mlon=${entry.longitude}#map=16/${entry.latitude}/${entry.longitude}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 dark:bg-dark-surface dark:text-slate-200"
-                          >
-                            <Navigation className="h-3 w-3" /> Itinéraire
-                          </a>
-                        </div>
-                      </div>
-                    </Popup>
-                  </Marker>
+                  />
                 ))}
               </MarkerClusterGroup>
             </MapContainer>
 
-            {/* Carte flottante d'informations détaillées sur l'établissement sélectionné */}
+            {/* Carte flottante unique d'informations détaillées sur l'établissement sélectionné */}
             {selected ? (
-              <div className="absolute bottom-3 left-3 right-3 z-[950] rounded-2xl border border-[#dce4ea] bg-white/95 p-4 shadow-xl backdrop-blur sm:right-auto sm:w-[390px] dark:border-dark-outline-variant dark:bg-dark-surface-container-high/95">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-[#E7F1F1] px-2 py-0.5 text-[10px] font-bold text-[#1B787B] dark:bg-dark-primary-container dark:text-[#6fe3b5]">
-                        {selected.categorie}
-                      </span>
-                      <span className="text-[11px] font-medium text-[#5b6b80] dark:text-dark-on-surface-variant">
-                        {selected.commune}
-                      </span>
-                      {visitor && (
-                        <span className="font-mono text-[10px] font-bold text-[#006C4A]">
-                          · à {haversineKm(visitor, [selected.latitude, selected.longitude]).toFixed(1)} km
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="mt-1 font-display text-sm font-bold text-[#10264a] dark:text-white">
-                      {selected.nom}
-                    </h3>
+              <div className="absolute bottom-3 left-3 right-3 z-[950] overflow-hidden rounded-2xl border border-black/[0.06] bg-white/95 shadow-xl backdrop-blur-md sm:right-auto sm:w-[390px] dark:border-white/10 dark:bg-[#0e1011]/95">
+                {selected.imageUrl && (
+                  <div className="relative h-32 w-full overflow-hidden bg-zinc-100 dark:bg-zinc-900">
+                    <img
+                      src={selected.imageUrl}
+                      alt={selected.nom}
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(null)}
+                      aria-label="Fermer la fiche"
+                      className="absolute right-2.5 top-2.5 rounded-full bg-black/55 p-1.5 text-white backdrop-blur-sm transition hover:bg-black/75"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(null)}
-                    aria-label="Fermer la fiche"
-                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-dark-surface"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <p className="mt-1 text-xs text-[#5b6b80] dark:text-dark-on-surface-variant">{selected.adresse}</p>
-                {selected.description && (
-                  <p className="mt-1.5 line-clamp-2 text-[11px] text-[#40516a] dark:text-dark-on-surface-variant">
-                    {selected.description}
-                  </p>
                 )}
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {selected.specialites.slice(0, 4).map((sp) => (
-                    <span
-                      key={sp}
-                      className="rounded-md bg-[#f4f7f9] px-2 py-0.5 text-[10px] font-medium text-[#10264a] dark:bg-dark-surface dark:text-dark-on-surface"
+
+                <div className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="success">
+                          <Building2 data-icon="inline-start" />
+                          {selected.categorie}
+                        </Badge>
+                        <span className="text-[11px] font-medium text-[#5b6b80] dark:text-dark-on-surface-variant">
+                          {selected.commune}
+                        </span>
+                        {visitor && (
+                          <span className="font-mono text-[10px] font-bold text-[#1B787B] dark:text-[#76dcb4]">
+                            · à {haversineKm(visitor, [selected.latitude, selected.longitude]).toFixed(1)} km
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-1 font-display text-sm font-bold text-[#17231f] dark:text-white">
+                        {selected.nom}
+                      </h3>
+                    </div>
+                    {!selected.imageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(null)}
+                        aria-label="Fermer la fiche"
+                        className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.08]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-[#5b6b80] dark:text-dark-on-surface-variant">{selected.adresse}</p>
+                  {selected.description && (
+                    <p className="mt-1.5 line-clamp-2 text-[11px] text-[#40516a] dark:text-dark-on-surface-variant">
+                      {selected.description}
+                    </p>
+                  )}
+                  <div className="mt-2.5 flex flex-wrap gap-1">
+                    {selected.specialites.slice(0, 4).map((sp) => (
+                      <span
+                        key={sp}
+                        className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-[#17231f] dark:bg-white/[0.07] dark:text-zinc-200"
+                      >
+                        {sp}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-2.5 dark:border-white/10">
+                    <a
+                      href={`https://www.openstreetmap.org/?mlat=${selected.latitude}&mlon=${selected.longitude}#map=16/${selected.latitude}/${selected.longitude}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5b6b80] hover:text-[#1B787B] dark:text-zinc-400 dark:hover:text-[#76dcb4]"
                     >
-                      {sp}
-                    </span>
-                  ))}
-                </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#eef2f6] pt-2.5 dark:border-dark-outline-variant">
-                  <span className="font-mono text-[10px] text-[#738195]">
-                    {selected.latitude.toFixed(4)}° N, {selected.longitude.toFixed(4)}° O
-                  </span>
-                  <div className="flex gap-2">
-                    <Link
-                      to={`/c/${selected.slug}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#dce4ea] px-2.5 py-1 text-xs font-semibold text-[#10264a] hover:border-[#1B787B] dark:border-dark-outline-variant dark:text-white"
-                    >
-                      Fiche <ExternalLink className="h-3 w-3" />
-                    </Link>
-                    <Link
-                      to={`/reserver?cabinet=${encodeURIComponent(selected.slug)}`}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#1B787B] px-3 py-1 text-xs font-semibold text-white hover:bg-[#145d5f]"
-                    >
-                      Prendre RDV
-                    </Link>
+                      <Navigation className="h-3 w-3" /> Itinéraire
+                    </a>
+                    <div className="flex gap-2">
+                      <Link
+                        to={`/c/${selected.slug}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-black/10 px-2.5 py-1 text-xs font-semibold text-[#17231f] hover:border-[#1B787B] dark:border-white/15 dark:text-white dark:hover:border-[#76dcb4]"
+                      >
+                        Fiche <ExternalLink className="h-3 w-3" />
+                      </Link>
+                      <Link
+                        to={`/reserver?cabinet=${encodeURIComponent(selected.slug)}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#1B787B] px-3 py-1 text-xs font-semibold text-white hover:bg-[#145d5f]"
+                      >
+                        Prendre RDV
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </div>
             ) : null}
+            </div>
           </div>
 
         </div>

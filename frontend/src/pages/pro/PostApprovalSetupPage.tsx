@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, Circle, Rocket } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
@@ -137,13 +137,13 @@ export function PostApprovalSetupPage() {
                   {done ? (
                     <CheckCircle2 className="h-6 w-6 text-brand-green dark:text-brand-green-light" />
                   ) : (
-                    <Circle className="h-6 w-6 text-light-text-muted" />
+                    <Circle className="h-6 w-6 text-light-text-muted dark:text-dark-text-muted" />
                   )}
                 </button>
                 <div>
                   <h2
                     className={`font-display text-base font-bold ${
-                      done ? 'line-through text-light-text-muted' : 'text-light-text-primary dark:text-dark-text-primary'
+                      done ? 'line-through text-light-text-muted dark:text-dark-text-muted' : 'text-light-text-primary dark:text-dark-text-primary'
                     }`}
                   >
                     {st.title}

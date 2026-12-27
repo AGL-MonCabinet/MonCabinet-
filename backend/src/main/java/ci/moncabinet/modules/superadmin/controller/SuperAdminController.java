@@ -5,8 +5,12 @@ import ci.moncabinet.modules.superadmin.dto.SuperAdminDtos.*;
 import ci.moncabinet.modules.superadmin.service.SuperAdminService;
 import ci.moncabinet.modules.tenant.domain.StatutDossierCabinet;
 import ci.moncabinet.modules.tenant.dto.OnboardingDtos.CabinetDossierDetailDto;
+import ci.moncabinet.modules.tenant.dto.OnboardingDtos.ReviewDocumentRequest;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -72,6 +76,31 @@ public class SuperAdminController {
             @Valid @RequestBody VerificationDecisionRequest request
     ) {
         return ResponseEntity.ok(superAdminService.decideVerification(admin, dossierId, request));
+    }
+
+    @PatchMapping("/api/super-admin/verifications/{dossierId}/documents/{docId}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<CabinetDossierDetailDto> reviewDocument(
+            @AuthenticationPrincipal AuthenticatedUser admin,
+            @PathVariable Long dossierId,
+            @PathVariable Long docId,
+            @Valid @RequestBody ReviewDocumentRequest request
+    ) {
+        return ResponseEntity.ok(superAdminService.reviewDocument(admin, dossierId, docId, request));
+    }
+
+    @GetMapping("/api/super-admin/verifications/{dossierId}/documents/{docId}/download")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Resource> downloadDocument(
+            @PathVariable Long dossierId,
+            @PathVariable Long docId
+    ) {
+        SuperAdminService.DownloadedDocument downloaded = superAdminService.loadDocument(dossierId, docId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + downloaded.filename().replace("\"", "_") + "\"")
+                .header("X-Content-Type-Options", "nosniff")
+                .contentType(MediaType.parseMediaType(downloaded.contentType()))
+                .body(downloaded.resource());
     }
 
     @GetMapping("/api/super-admin/users")

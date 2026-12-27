@@ -1,6 +1,8 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { BadgeCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Download, Printer, ShieldCheck, Smartphone, Wallet } from 'lucide-react';
+import { CheckCircle2, Download, Printer, ShieldCheck, Wallet } from 'lucide-react';
+import { PaymentProviderIcon } from '../../components/ui/PaymentProviderIcon';
 import { apiFetch, downloadPdf } from '../../lib/api';
 import { formatDateFr, formatFcfa, labelModePaiement } from '../../lib/format';
 import type { Facture, ModePaiement } from '../../types/api';
@@ -129,7 +131,7 @@ export function CashierPaymentPage() {
                     {f.numeroFacture}
                   </p>
                   <p className="text-sm font-semibold">{f.patientNomComplet}</p>
-                  <p className="text-[11px] text-light-text-muted">{formatDateFr(f.dateEmission)}</p>
+                  <p className="text-[11px] text-light-text-muted dark:text-dark-text-muted">{formatDateFr(f.dateEmission)}</p>
                 </div>
                 <div className="text-right">
                   <p className="font-mono text-xs font-bold">{formatFcfa(f.resteAPayerFcfa)}</p>
@@ -148,7 +150,7 @@ export function CashierPaymentPage() {
                 <div>
                   <p className="font-mono text-xs font-bold text-light-primary">{selected.numeroFacture}</p>
                   <h2 className="font-display text-xl font-bold">{selected.patientNomComplet}</h2>
-                  <p className="text-xs text-light-text-muted">{selected.patientTelephone}</p>
+                  <p className="text-xs text-light-text-muted dark:text-dark-text-muted">{selected.patientTelephone}</p>
                 </div>
                 <FactureStatusBadge statut={selected.statut} />
               </div>
@@ -163,7 +165,7 @@ export function CashierPaymentPage() {
                   </div>
                 ))}
                 {selected.couvertureAssuranceLibelle && (
-                  <div className="flex justify-between border-t border-light-border pt-2 text-brand-violet dark:border-dark-border">
+                  <div className="flex justify-between border-t border-border pt-2 text-primary font-medium">
                     <span>
                       Couverture {selected.couvertureAssuranceLibelle} ({selected.tauxCouverturePct}%)
                     </span>
@@ -181,7 +183,7 @@ export function CashierPaymentPage() {
               {selected.resteAPayerFcfa > 0 ? (
                 <>
                   <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase text-light-text-muted">
+                    <label className="mb-2 block text-xs font-semibold uppercase text-light-text-muted dark:text-dark-text-muted">
                       Mode de paiement
                     </label>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -196,10 +198,10 @@ export function CashierPaymentPage() {
                               : 'border-light-border bg-light-surface dark:border-dark-border dark:bg-dark-surface'
                           }`}
                         >
-                          <p className="flex items-center gap-1.5 text-xs font-bold">
-                            <Smartphone className="h-3.5 w-3.5 text-light-primary" /> {m.label}
+                          <p className="flex items-center gap-2 text-xs font-bold">
+                            <PaymentProviderIcon mode={m.value} size="sm" /> {m.label}
                           </p>
-                          <p className="mt-0.5 text-[10px] text-light-text-muted">{m.hint}</p>
+                          <p className="mt-0.5 text-[10px] text-light-text-muted dark:text-dark-text-muted">{m.hint}</p>
                         </button>
                       ))}
                     </div>
@@ -248,7 +250,7 @@ export function CashierPaymentPage() {
             <div className="card-surface space-y-4 p-5">
               <div className="flex items-center justify-between border-b border-dashed border-light-border pb-3 dark:border-dark-border">
                 <div>
-                  <p className="font-mono text-[11px] uppercase text-light-text-muted">Reçu de paiement</p>
+                  <p className="font-mono text-[11px] uppercase text-light-text-muted dark:text-dark-text-muted">Reçu de paiement</p>
                   <p className="font-display text-base font-bold">{selected.numeroFacture}</p>
                 </div>
                 <ShieldCheck className="h-5 w-5 text-brand-green" />
@@ -256,27 +258,27 @@ export function CashierPaymentPage() {
 
               <div className="space-y-2 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-light-text-muted">Patient</span>
+                  <span className="text-light-text-muted dark:text-dark-text-muted">Patient</span>
                   <span className="font-semibold">{selected.patientNomComplet}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-light-text-muted">Total net</span>
+                  <span className="text-light-text-muted dark:text-dark-text-muted">Total net</span>
                   <span className="font-mono font-bold">{formatFcfa(selected.montantTotalFcfa)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-light-text-muted">Déjà réglé</span>
+                  <span className="text-light-text-muted dark:text-dark-text-muted">Déjà réglé</span>
                   <span className="font-mono font-bold text-brand-green dark:text-brand-green-light">{formatFcfa(selected.montantPayeFcfa)}</span>
                 </div>
               </div>
 
               <div className="space-y-2 border-t border-light-border pt-3 dark:border-dark-border">
-                <p className="text-[11px] font-bold uppercase text-light-text-muted">
+                <p className="text-[11px] font-bold uppercase text-light-text-muted dark:text-dark-text-muted">
                   Historique paiements ({selected.paiements.length})
                 </p>
                 {selected.paiements.map((p) => (
                   <div key={p.id} className="flex items-center justify-between rounded-lg bg-light-surface-2 p-2 text-xs dark:bg-dark-surface-2">
                     <div>
-                      <Badge tone="success">{labelModePaiement(p.modePaiement)}</Badge>
+                      <Badge variant="success"><BadgeCheck data-icon="inline-start" />{labelModePaiement(p.modePaiement)}</Badge>
                       <p className="mt-1 font-mono font-bold">{formatFcfa(p.montantFcfa)}</p>
                     </div>
                     <Button
@@ -292,7 +294,7 @@ export function CashierPaymentPage() {
                   </div>
                 ))}
                 {selected.paiements.length === 0 && (
-                  <p className="flex items-center gap-1.5 text-xs text-light-text-muted">
+                  <p className="flex items-center gap-1.5 text-xs text-light-text-muted dark:text-dark-text-muted">
                     <Printer className="h-3.5 w-3.5" /> Le reçu PDF sera généré dès l'encaissement.
                   </p>
                 )}

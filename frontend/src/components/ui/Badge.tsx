@@ -1,11 +1,25 @@
 import React from 'react';
 import {
+  AlertCircle,
+  AlertTriangle,
+  BadgeCheck,
+  Ban,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  ClockAlert,
+  FileText,
+  XCircle,
+} from 'lucide-react';
+import {
   StatutAbonnement,
   StatutDossierCabinet,
   StatutFacture,
   StatutRendezVous,
   StatutSms,
 } from '../../types/api';
+import { Badge as ShadcnBadge, type ShadcnBadgeProps } from './shadcn/badge';
+import { Spinner } from './shadcn/spinner';
 
 type Tone =
   | 'green'
@@ -19,98 +33,212 @@ type Tone =
   | 'info'
   | 'neutral';
 
-const TONE_MAP: Record<Tone, string> = {
-  green: 'bg-light-success-container text-light-on-success-container dark:bg-dark-success-container dark:text-dark-on-success-container border-brand-green/15',
-  success: 'bg-light-success-container text-light-on-success-container dark:bg-dark-success-container dark:text-dark-on-success-container border-brand-green/15',
-  violet: 'bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container border-brand-violet/20 dark:border-brand-violet-dark/25',
-  info: 'bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container border-brand-violet/20 dark:border-brand-violet-dark/25',
-  amber: 'bg-light-warning-container text-light-on-warning-container dark:bg-dark-warning-container dark:text-dark-on-warning-container border-amber-500/20',
-  warning: 'bg-light-warning-container text-light-on-warning-container dark:bg-dark-warning-container dark:text-dark-on-warning-container border-amber-500/20',
-  red: 'bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container border-error/20',
-  danger: 'bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container border-error/20',
-  slate: 'bg-light-surface-container text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant',
-  neutral: 'bg-light-surface-container text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant',
+const TONE_TO_VARIANT: Record<Tone, NonNullable<ShadcnBadgeProps['variant']>> = {
+  green: 'success',
+  success: 'success',
+  violet: 'secondary',
+  neutral: 'outline',
+  slate: 'secondary',
+  info: 'info',
+  amber: 'warning',
+  warning: 'warning',
+  red: 'destructive',
+  danger: 'destructive',
 };
 
-export const Badge: React.FC<{ tone?: Tone; children: React.ReactNode; className?: string }> = ({
-  tone = 'slate',
-  children,
-  className = '',
-}) => (
-  <span
-    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-label-md font-label border whitespace-nowrap ${TONE_MAP[tone]} ${className}`}
-  >
+export const Badge: React.FC<{
+  tone?: Tone;
+  variant?: ShadcnBadgeProps['variant'];
+  children: React.ReactNode;
+  className?: string;
+}> = ({ tone = 'slate', variant, children, className = '' }) => (
+  <ShadcnBadge variant={variant ?? TONE_TO_VARIANT[tone]} className={className}>
     {children}
-  </span>
+  </ShadcnBadge>
 );
 
 export const RdvStatusBadge: React.FC<{ statut: StatutRendezVous }> = ({ statut }) => {
   switch (statut) {
     case 'PLANIFIE':
-      return <Badge tone="violet">Planifié</Badge>;
+      return (
+        <ShadcnBadge variant="outline">
+          <CalendarClock data-icon="inline-start" />
+          Planifié
+        </ShadcnBadge>
+      );
     case 'ARRIVE':
-      return <Badge tone="green">Arrivé</Badge>;
+      return (
+        <ShadcnBadge variant="success">
+          <BadgeCheck data-icon="inline-start" />
+          Arrivé
+        </ShadcnBadge>
+      );
     case 'EN_CONSULTATION':
-      return <Badge tone="violet">En consultation</Badge>;
+      return (
+        <ShadcnBadge variant="info">
+          <Spinner data-icon="inline-start" />
+          En consultation
+        </ShadcnBadge>
+      );
     case 'TERMINE':
-      return <Badge tone="slate">Terminé</Badge>;
+      return (
+        <ShadcnBadge variant="secondary">
+          <CheckCircle2 data-icon="inline-start" />
+          Terminé
+        </ShadcnBadge>
+      );
     case 'ANNULE':
-      return <Badge tone="red">Annulé</Badge>;
+      return (
+        <ShadcnBadge variant="destructive">
+          <XCircle data-icon="inline-start" />
+          Annulé
+        </ShadcnBadge>
+      );
     case 'EN_RETARD':
-      return <Badge tone="amber">En retard</Badge>;
+      return (
+        <ShadcnBadge variant="warning">
+          <ClockAlert data-icon="inline-start" />
+          En retard
+        </ShadcnBadge>
+      );
   }
 };
 
 export const FactureStatusBadge: React.FC<{ statut: StatutFacture }> = ({ statut }) => {
   switch (statut) {
     case 'PAYEE':
-      return <Badge tone="green">Payée</Badge>;
+      return (
+        <ShadcnBadge variant="success">
+          <BadgeCheck data-icon="inline-start" />
+          Payée
+        </ShadcnBadge>
+      );
     case 'EN_ATTENTE':
-      return <Badge tone="amber">En attente</Badge>;
+      return (
+        <ShadcnBadge variant="warning">
+          <Spinner data-icon="inline-start" />
+          En attente
+        </ShadcnBadge>
+      );
     case 'EN_RETARD':
-      return <Badge tone="red">En retard</Badge>;
+      return (
+        <ShadcnBadge variant="destructive">
+          <AlertCircle data-icon="inline-start" />
+          En retard
+        </ShadcnBadge>
+      );
   }
 };
 
 export const AbonnementStatusBadge: React.FC<{ statut: StatutAbonnement }> = ({ statut }) => {
   switch (statut) {
     case 'ESSAI':
-      return <Badge tone="violet">Essai gratuit 30 j</Badge>;
+      return (
+        <ShadcnBadge variant="secondary">
+          <Clock data-icon="inline-start" />
+          Essai gratuit 30 j
+        </ShadcnBadge>
+      );
     case 'ACTIF':
-      return <Badge tone="green">Abonnement actif</Badge>;
+      return (
+        <ShadcnBadge variant="success">
+          <BadgeCheck data-icon="inline-start" />
+          Abonnement actif
+        </ShadcnBadge>
+      );
     case 'EXPIRE':
-      return <Badge tone="red">Expiré — Lecture seule</Badge>;
+      return (
+        <ShadcnBadge variant="destructive">
+          <AlertTriangle data-icon="inline-start" />
+          Expiré — Lecture seule
+        </ShadcnBadge>
+      );
   }
 };
 
 export const SmsStatusBadge: React.FC<{ statut: StatutSms }> = ({ statut }) => {
   switch (statut) {
     case 'ENVOYE':
-      return <Badge tone="green">Envoyé</Badge>;
+      return (
+        <ShadcnBadge variant="success">
+          <BadgeCheck data-icon="inline-start" />
+          Envoyé
+        </ShadcnBadge>
+      );
     case 'NON_CONFIGURE':
-      return <Badge tone="amber">Passerelle non configurée</Badge>;
+      return (
+        <ShadcnBadge variant="warning">
+          <AlertTriangle data-icon="inline-start" />
+          Passerelle non configurée
+        </ShadcnBadge>
+      );
     case 'EN_ATTENTE':
-      return <Badge tone="slate">En attente</Badge>;
+      return (
+        <ShadcnBadge variant="outline">
+          <Spinner data-icon="inline-start" />
+          En attente
+        </ShadcnBadge>
+      );
     case 'ECHEC':
-      return <Badge tone="red">Échec</Badge>;
+      return (
+        <ShadcnBadge variant="destructive">
+          <XCircle data-icon="inline-start" />
+          Échec
+        </ShadcnBadge>
+      );
   }
 };
 
 export const DossierStatusBadge: React.FC<{ statut: StatutDossierCabinet }> = ({ statut }) => {
   switch (statut) {
     case 'SOUMIS':
-      return <Badge tone="slate">Soumis</Badge>;
+      return (
+        <ShadcnBadge variant="outline">
+          <FileText data-icon="inline-start" />
+          Soumis
+        </ShadcnBadge>
+      );
     case 'EN_VERIFICATION':
-      return <Badge tone="violet">En vérification</Badge>;
+      return (
+        <ShadcnBadge variant="info">
+          <Spinner data-icon="inline-start" />
+          En vérification
+        </ShadcnBadge>
+      );
     case 'DOCUMENTS_MANQUANTS':
-      return <Badge tone="amber">Documents manquants</Badge>;
+      return (
+        <ShadcnBadge variant="warning">
+          <AlertTriangle data-icon="inline-start" />
+          Documents manquants
+        </ShadcnBadge>
+      );
     case 'COMPLEMENT_DEMANDE':
-      return <Badge tone="amber">Complément demandé</Badge>;
+      return (
+        <ShadcnBadge variant="warning">
+          <AlertCircle data-icon="inline-start" />
+          Complément demandé
+        </ShadcnBadge>
+      );
     case 'APPROUVE':
-      return <Badge tone="green">Approuvé</Badge>;
+      return (
+        <ShadcnBadge variant="success">
+          <BadgeCheck data-icon="inline-start" />
+          Approuvé
+        </ShadcnBadge>
+      );
     case 'REJETE':
-      return <Badge tone="red">Rejeté</Badge>;
+      return (
+        <ShadcnBadge variant="destructive">
+          <XCircle data-icon="inline-start" />
+          Rejeté
+        </ShadcnBadge>
+      );
     case 'SUSPENDU':
-      return <Badge tone="red">Suspendu</Badge>;
+      return (
+        <ShadcnBadge variant="destructive">
+          <Ban data-icon="inline-start" />
+          Suspendu
+        </ShadcnBadge>
+      );
   }
 };

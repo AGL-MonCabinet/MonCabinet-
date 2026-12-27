@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock, Heart, MapPin } from 'lucide-react';
+import { ArrowRight, Clock, Heart, MapPin, Users } from 'lucide-react';
 import { PublicDiscoveryCabinet } from '../../types/api';
 import { usePatientStore } from '../../stores/patientStore';
 import { toast } from '../../stores/toastStore';
@@ -26,16 +26,22 @@ export const PatientClinicCard: React.FC<PatientClinicCardProps> = ({ clinic }) 
   };
 
   return (
-    <SpotlightCard className="p-5 flex flex-col justify-between">
-      <div className="space-y-3">
+    <SpotlightCard className="h-full p-5 sm:p-6">
+      <div className="flex flex-1 flex-col gap-4">
+        {/* Header */}
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              {clinic.typeEtablissement} · {clinic.nombrePraticiens} praticien{clinic.nombrePraticiens > 1 ? 's' : ''}
-            </span>
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+              <span>{clinic.typeEtablissement}</span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1">
+                <Users className="w-3 h-3" aria-hidden="true" />
+                {clinic.nombrePraticiens} praticien{clinic.nombrePraticiens > 1 ? 's' : ''}
+              </span>
+            </div>
             <Link
               to={`/patient/cliniques/${clinic.slug}`}
-              className="mt-1 block text-base font-semibold text-zinc-950 dark:text-zinc-50 hover:text-[#1B787B] dark:hover:text-[#2F8A8D] transition-colors truncate"
+              className="block text-base sm:text-[17px] font-semibold leading-snug text-zinc-950 dark:text-zinc-50 hover:text-[#1B787B] dark:hover:text-[#76dcb4] transition-colors truncate"
             >
               {clinic.nom}
             </Link>
@@ -46,38 +52,38 @@ export const PatientClinicCard: React.FC<PatientClinicCardProps> = ({ clinic }) 
             onClick={handleToggleFav}
             aria-label={isFav ? `Retirer ${clinic.nom} des favoris` : `Ajouter ${clinic.nom} aux favoris`}
             aria-pressed={isFav}
-            className={`p-1.5 rounded-lg transition-colors ${
-              isFav
-                ? 'text-zinc-950 dark:text-white'
-                : 'text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200'
+            className={`shrink-0 rounded-lg p-1.5 transition-colors hover:bg-zinc-100 dark:hover:bg-white/[0.06] ${
+              isFav ? 'text-rose-500' : 'text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200'
             }`}
           >
-            <Heart className={`w-4 h-4 ${isFav ? 'fill-current text-rose-500' : ''}`} aria-hidden="true" />
+            <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} aria-hidden="true" />
           </button>
         </div>
 
-        <p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400 line-clamp-2">
+        <p className="text-xs sm:text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-400 line-clamp-2">
           {clinic.slogan}
         </p>
 
-        <div className="space-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+        {/* Inset metadata band (concentric radius) */}
+        <div className="rounded-xl bg-zinc-50/90 p-3 dark:bg-white/[0.03] grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-zinc-600 dark:text-zinc-400">
           <p className="flex items-center gap-1.5 truncate">
-            <MapPin className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <MapPin className="w-3.5 h-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
             <span className="truncate">
               {clinic.adresse} · {clinic.commune}
             </span>
           </p>
           <p className="flex items-center gap-1.5 truncate">
-            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{clinic.horaires}</span>
+            <Clock className="w-3.5 h-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
+            <span className="truncate">{clinic.horaires}</span>
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {clinic.specialites.slice(0, 3).map((sp) => (
+        {/* Specialties tags */}
+        <div className="flex flex-wrap gap-1.5">
+          {clinic.specialites.slice(0, 4).map((sp) => (
             <span
               key={sp}
-              className="rounded-md border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 text-[11px] text-zinc-600 dark:text-zinc-300"
+              className="rounded-lg bg-zinc-100/90 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:bg-white/[0.06] dark:text-zinc-300"
             >
               {sp}
             </span>
@@ -85,7 +91,8 @@ export const PatientClinicCard: React.FC<PatientClinicCardProps> = ({ clinic }) 
         </div>
       </div>
 
-      <div className="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between text-xs">
+      {/* Footer aligned to bottom baseline */}
+      <div className="mt-auto pt-4 flex items-center justify-between text-xs">
         <Link
           to={`/patient/cliniques/${clinic.slug}`}
           className="font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white transition-colors"
@@ -94,7 +101,7 @@ export const PatientClinicCard: React.FC<PatientClinicCardProps> = ({ clinic }) 
         </Link>
         <Link
           to={`/patient/reserver?cabinet=${encodeURIComponent(clinic.slug)}`}
-          className="inline-flex items-center gap-1 font-semibold text-[#1B787B] hover:underline dark:text-[#2F8A8D]"
+          className="inline-flex items-center gap-1.5 font-semibold text-[#1B787B] hover:underline dark:text-[#76dcb4]"
         >
           Prendre RDV
           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

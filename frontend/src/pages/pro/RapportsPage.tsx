@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BarChart3, Download } from 'lucide-react';
 import {
   Bar,
@@ -85,7 +85,7 @@ export function RapportsPage() {
                 type="button"
                 onClick={() => setPeriod(p)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                  period === p ? 'bg-light-primary text-white' : 'text-light-text-secondary'
+                  period === p ? 'bg-light-primary text-white' : 'text-light-text-secondary dark:text-dark-text-secondary'
                 }`}
               >
                 {p === '30D' ? '30 derniers jours' : '90 derniers jours'}
@@ -146,7 +146,7 @@ export function RapportsPage() {
                 >
                   <div>
                     <p className="font-semibold">{pr.praticienNom}</p>
-                    <p className="text-xs text-light-text-muted">{pr.specialite}</p>
+                    <p className="text-xs text-light-text-muted dark:text-dark-text-muted">{pr.specialite}</p>
                   </div>
                   <span className="font-mono text-xl font-semibold text-light-primary dark:text-dark-primary">
                     {pr.consultations}

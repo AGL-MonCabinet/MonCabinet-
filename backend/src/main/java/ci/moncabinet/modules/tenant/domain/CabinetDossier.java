@@ -57,6 +57,18 @@ public class CabinetDossier extends AuditableEntity {
     @Column(name = "promoteur_cni", length = 80)
     private String promoteurCni;
 
+    @Column(name = "numero_ordre", length = 80)
+    private String numeroOrdre;
+
+    @Column(name = "cgu_acceptees", nullable = false)
+    private boolean cguAcceptees = false;
+
+    @Column(name = "cgu_acceptees_le")
+    private Instant cguAccepteesLe;
+
+    @Column(name = "activation_token", length = 120)
+    private String activationToken;
+
     @Column(name = "motif_decision", columnDefinition = "TEXT")
     private String motifDecision;
 
@@ -104,6 +116,14 @@ public class CabinetDossier extends AuditableEntity {
     public void setPromoteurEmail(String promoteurEmail) { this.promoteurEmail = promoteurEmail; }
     public String getPromoteurCni() { return promoteurCni; }
     public void setPromoteurCni(String promoteurCni) { this.promoteurCni = promoteurCni; }
+    public String getNumeroOrdre() { return numeroOrdre; }
+    public void setNumeroOrdre(String numeroOrdre) { this.numeroOrdre = numeroOrdre; }
+    public boolean isCguAcceptees() { return cguAcceptees; }
+    public void setCguAcceptees(boolean cguAcceptees) { this.cguAcceptees = cguAcceptees; }
+    public Instant getCguAccepteesLe() { return cguAccepteesLe; }
+    public void setCguAccepteesLe(Instant cguAccepteesLe) { this.cguAccepteesLe = cguAccepteesLe; }
+    public String getActivationToken() { return activationToken; }
+    public void setActivationToken(String activationToken) { this.activationToken = activationToken; }
     public String getMotifDecision() { return motifDecision; }
     public void setMotifDecision(String motifDecision) { this.motifDecision = motifDecision; }
     public String getVerifiePar() { return verifiePar; }

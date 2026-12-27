@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, Clock, FileCheck, Info, Search, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Clock, FileCheck, FileUp, Info, Search, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatDateTimeFr } from '../../lib/format';
 import { CabinetDossierDetail } from '../../types/api';
@@ -17,6 +17,7 @@ export const DossierTrackingPage: React.FC = () => {
   const [activationPassword, setActivationPassword] = useState('');
   const [activationConfirmPassword, setActivationConfirmPassword] = useState('');
   const [activating, setActivating] = useState(false);
+  const [uploadingDocId, setUploadingDocId] = useState<number | null>(null);
 
   const { data: dossier, isLoading, isError, refetch } = useQuery({
     queryKey: ['dossier-tracking', activeCode],
@@ -27,6 +28,34 @@ export const DossierTrackingPage: React.FC = () => {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchCode.trim()) setActiveCode(searchCode.trim());
+  };
+
+  const handleDocumentUpload = async (docId: number, file: File | null) => {
+    if (!file || !activeCode) return;
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    if (!['pdf', 'jpg', 'jpeg', 'png'].includes(ext)) {
+      toast.error('Format non accepté', 'Utilisez un fichier PDF, JPG ou PNG.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Fichier trop volumineux', 'La taille maximale autorisée est de 10 Mo.');
+      return;
+    }
+    setUploadingDocId(docId);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      await apiFetch<CabinetDossierDetail>(
+        `/api/public/onboarding/suivi/${encodeURIComponent(activeCode)}/documents/${docId}`,
+        { method: 'POST', body: fd }
+      );
+      await refetch();
+      toast.success('Pièce transmise', `${file.name} a bien été enregistré.`);
+    } catch (err) {
+      toast.error('Envoi impossible', err instanceof Error ? err.message : 'Erreur lors du dépôt.');
+    } finally {
+      setUploadingDocId(null);
+    }
   };
 
   const handleActivation = async (e: React.FormEvent) => {
@@ -191,56 +220,113 @@ export const DossierTrackingPage: React.FC = () => {
           {/* Visual Timeline */}
           <section className="bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-6">
             <h2 className="font-headline text-headline-sm mb-4">Progression du dossier</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-              <div className="p-3.5 rounded-lg bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container flex items-center gap-3">
-                <CheckCircle2 className="w-5 h-5 shrink-0" />
-                <div>
-                  <p className="font-label text-label-md">1. Dossier soumis</p>
-                  <span className="font-body text-body-sm">{formatDateTimeFr(dossier.dateSoumission)}</span>
-                </div>
-              </div>
-              <div className="p-3.5 rounded-lg bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container flex items-center gap-3">
-                <FileCheck className="w-5 h-5 shrink-0" />
-                <div>
-                  <p className="font-label text-label-md">2. Vérification</p>
-                  <span className="font-body text-body-sm">Analyse documentaire</span>
-                </div>
-              </div>
-              <div
-                className={`p-3.5 rounded-lg flex items-center gap-3 ${
-                  dossier.statut === 'COMPLEMENT_DEMANDE' || dossier.statut === 'DOCUMENTS_MANQUANTS'
-                    ? 'bg-light-warning-container text-light-on-warning-container'
-                    : 'bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container'
-                }`}
-              >
-                <Clock className="w-5 h-5 shrink-0" />
-                <div>
-                  <p className="font-label text-label-md">3. Conformité pièces</p>
-                  <span className="font-body text-body-sm">
-                    {dossier.statut === 'COMPLEMENT_DEMANDE' || dossier.statut === 'DOCUMENTS_MANQUANTS'
-                      ? 'Action requise'
-                      : 'Contrôlé'}
-                  </span>
-                </div>
-              </div>
-              <div
-                className={`p-3.5 rounded-lg flex items-center gap-3 ${
-                  dossier.statut === 'APPROUVE'
-                    ? 'bg-light-success-container text-light-on-success-container'
+            {(() => {
+              const totalDocs = dossier.documents.length;
+              const providedDocs = dossier.documents.filter(
+                (d) => d.statut === 'DEPOSE' || d.statut === 'VALIDE'
+              ).length;
+              const allValidated = totalDocs > 0 && dossier.documents.every((d) => d.statut === 'VALIDE');
+              const isActionRequired =
+                dossier.statut === 'DOCUMENTS_MANQUANTS' || dossier.statut === 'COMPLEMENT_DEMANDE';
+              const isClosed =
+                dossier.statut === 'APPROUVE' ||
+                dossier.statut === 'REJETE' ||
+                dossier.statut === 'SUSPENDU';
+
+              const stepTone = (tone: 'done' | 'active' | 'warning' | 'error' | 'pending') => {
+                if (tone === 'done') {
+                  return 'bg-light-success-container text-light-on-success-container';
+                }
+                if (tone === 'active') {
+                  return 'bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container';
+                }
+                if (tone === 'warning') {
+                  return 'bg-light-warning-container text-light-on-warning-container';
+                }
+                if (tone === 'error') {
+                  return 'bg-light-error-container text-light-on-error-container';
+                }
+                return 'bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface-variant';
+              };
+
+              const step2Tone: 'done' | 'active' | 'pending' = isClosed
+                ? 'done'
+                : dossier.statut === 'DOCUMENTS_MANQUANTS'
+                  ? 'pending'
+                  : 'active';
+              const step2Label = isClosed
+                ? 'Effectuée'
+                : dossier.statut === 'DOCUMENTS_MANQUANTS'
+                  ? 'En attente des pièces'
+                  : dossier.statut === 'SOUMIS'
+                    ? 'En attente d’instruction'
+                    : 'Analyse en cours';
+
+              const step3Tone: 'done' | 'warning' | 'pending' =
+                dossier.statut === 'APPROUVE' || allValidated
+                  ? 'done'
+                  : isActionRequired
+                    ? 'warning'
+                    : 'pending';
+              const step3Label =
+                dossier.statut === 'APPROUVE' || allValidated
+                  ? 'Toutes validées'
+                  : isActionRequired
+                    ? `Action requise (${providedDocs}/${totalDocs})`
                     : dossier.statut === 'REJETE' || dossier.statut === 'SUSPENDU'
-                      ? 'bg-light-error-container text-light-on-error-container'
-                      : 'bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface-variant'
-                }`}
-              >
-                <ShieldCheck className="w-5 h-5 shrink-0" />
-                <div>
-                  <p className="font-label text-label-md">4. Décision finale</p>
-                  <span className="font-body text-body-sm">
-                    {dossier.statut === 'APPROUVE' ? 'Cabinet activé' : dossier.statut === 'REJETE' ? 'Rejeté' : 'À venir'}
-                  </span>
+                      ? 'Clôturé'
+                      : `${providedDocs}/${totalDocs} déposée(s)`;
+
+              const step4Tone: 'done' | 'error' | 'pending' =
+                dossier.statut === 'APPROUVE'
+                  ? 'done'
+                  : dossier.statut === 'REJETE' || dossier.statut === 'SUSPENDU'
+                    ? 'error'
+                    : 'pending';
+              const step4Label =
+                dossier.statut === 'APPROUVE'
+                  ? dossier.passwordAccountActivated
+                    ? 'Cabinet activé'
+                    : 'Approuvé — activez votre accès'
+                  : dossier.statut === 'REJETE'
+                    ? 'Demande rejetée'
+                    : dossier.statut === 'SUSPENDU'
+                      ? 'Dossier suspendu'
+                      : 'À venir';
+
+              return (
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                  <div className={`p-3.5 rounded-lg flex items-center gap-3 ${stepTone('done')}`}>
+                    <CheckCircle2 className="w-5 h-5 shrink-0" />
+                    <div>
+                      <p className="font-label text-label-md">1. Dossier soumis</p>
+                      <span className="font-body text-body-sm">{formatDateTimeFr(dossier.dateSoumission)}</span>
+                    </div>
+                  </div>
+                  <div className={`p-3.5 rounded-lg flex items-center gap-3 ${stepTone(step2Tone)}`}>
+                    <FileCheck className="w-5 h-5 shrink-0" />
+                    <div>
+                      <p className="font-label text-label-md">2. Vérification</p>
+                      <span className="font-body text-body-sm">{step2Label}</span>
+                    </div>
+                  </div>
+                  <div className={`p-3.5 rounded-lg flex items-center gap-3 ${stepTone(step3Tone)}`}>
+                    <Clock className="w-5 h-5 shrink-0" />
+                    <div>
+                      <p className="font-label text-label-md">3. Conformité pièces</p>
+                      <span className="font-body text-body-sm">{step3Label}</span>
+                    </div>
+                  </div>
+                  <div className={`p-3.5 rounded-lg flex items-center gap-3 ${stepTone(step4Tone)}`}>
+                    <ShieldCheck className="w-5 h-5 shrink-0" />
+                    <div>
+                      <p className="font-label text-label-md">4. Décision finale</p>
+                      <span className="font-body text-body-sm">{step4Label}</span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
+              );
+            })()}
           </section>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -283,45 +369,80 @@ export const DossierTrackingPage: React.FC = () => {
             <article className="lg:col-span-7 bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded-xl p-5 flex flex-col gap-4">
               <h2 className="font-headline text-headline-sm">Pièces justificatives</h2>
               <div className="flex flex-col gap-3">
-                {dossier.documents.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className={`p-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-high border flex flex-wrap items-center justify-between gap-3 ${
-                      doc.statut === 'A_REMPLACER' ? 'border-warning' : 'border-light-outline-variant dark:border-dark-outline-variant'
-                    }`}
-                  >
-                    <div>
-                      <p className="font-title text-title-md">{doc.libelle}</p>
-                      <span className="font-mono text-mono-md text-light-on-surface-variant">
-                        {doc.nomFichier
-                          ? `${doc.nomFichier}${doc.tailleLabel ? ` (${doc.tailleLabel})` : ''}`
-                          : 'Aucun fichier transmis'}
-                      </span>
+                {dossier.documents.map((doc) => {
+                  const canUpload =
+                    doc.statut !== 'VALIDE' &&
+                    dossier.statut !== 'APPROUVE' &&
+                    dossier.statut !== 'REJETE' &&
+                    dossier.statut !== 'SUSPENDU';
+                  const isUploading = uploadingDocId === doc.id;
+                  return (
+                    <div
+                      key={doc.id}
+                      className={`p-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-high border flex flex-col gap-2 ${
+                        doc.statut === 'A_REMPLACER' ? 'border-warning' : 'border-light-outline-variant dark:border-dark-outline-variant'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="font-title text-title-md">{doc.libelle}</p>
+                          <span className="font-mono text-mono-md text-light-on-surface-variant">
+                            {doc.nomFichier
+                              ? `${doc.nomFichier}${doc.tailleLabel ? ` (${doc.tailleLabel})` : ''}`
+                              : 'Aucun fichier transmis'}
+                          </span>
+                          {doc.commentaire && (
+                            <p className="mt-1 font-body text-body-sm text-warning">{doc.commentaire}</p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full font-label text-label-md ${
+                              doc.statut === 'A_REMPLACER'
+                                ? 'bg-light-error-container text-light-on-error-container'
+                                : doc.statut === 'VALIDE'
+                                  ? 'bg-light-success-container text-light-on-success-container'
+                                  : 'bg-light-warning-container text-light-on-warning-container'
+                            }`}
+                          >
+                            {doc.statut === 'A_REMPLACER'
+                              ? 'À remplacer'
+                              : doc.statut === 'VALIDE'
+                                ? 'Validé'
+                                : doc.statut === 'EN_ATTENTE'
+                                  ? 'À fournir'
+                                  : 'Déposé'}
+                          </span>
+                          {canUpload && (
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-light-outline-variant px-3 py-1.5 font-label text-label-md hover:bg-muted/60 dark:border-dark-outline-variant">
+                              <FileUp className="h-3.5 w-3.5 text-primary" />
+                              <span>
+                                {isUploading
+                                  ? 'Envoi...'
+                                  : doc.statut === 'EN_ATTENTE'
+                                    ? 'Déposer'
+                                    : 'Remplacer'}
+                              </span>
+                              <input
+                                type="file"
+                                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                                className="sr-only"
+                                disabled={isUploading}
+                                onChange={(e) => {
+                                  void handleDocumentUpload(doc.id, e.target.files?.[0] ?? null);
+                                  e.target.value = '';
+                                }}
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full font-label text-label-md ${
-                          doc.statut === 'A_REMPLACER'
-                            ? 'bg-light-error-container text-light-on-error-container'
-                            : doc.statut === 'VALIDE'
-                              ? 'bg-light-success-container text-light-on-success-container'
-                              : 'bg-light-warning-container text-light-on-warning-container'
-                        }`}
-                      >
-                        {doc.statut === 'A_REMPLACER'
-                          ? 'À remplacer'
-                          : doc.statut === 'VALIDE'
-                            ? 'Validé'
-                            : doc.statut === 'EN_ATTENTE'
-                              ? 'À fournir'
-                              : 'Déposé'}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               <p className="font-body text-body-sm text-light-on-surface-variant">
-                Le dépôt et le remplacement de fichiers ne sont pas encore disponibles dans le suivi en ligne.
+                Formats acceptés : PDF, JPG ou PNG (10 Mo max). Une fois toutes les pièces déposées, votre dossier passe automatiquement en file d&apos;instruction.
               </p>
             </article>
           </div>

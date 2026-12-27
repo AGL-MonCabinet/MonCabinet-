@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { BadgeCheck, Clock as ClockIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Download, FileCheck2, FilePlus2, Plus, Trash2 } from 'lucide-react';
 import { apiFetch, downloadPdf } from '../../lib/api';
@@ -252,9 +253,10 @@ export function OrdonnancesPage() {
                       <p className="text-sm font-semibold text-light-text-primary dark:text-dark-text-primary">
                         {o.patientNomComplet}
                       </p>
-                      <p className="text-xs text-light-text-muted">{o.lignes.length} médicaments</p>
+                      <p className="text-xs text-light-text-muted dark:text-dark-text-muted">{o.lignes.length} médicaments</p>
                     </div>
-                    <Badge tone={o.signee ? 'success' : 'warning'}>
+                    <Badge variant={o.signee ? 'success' : 'warning'}>
+  {o.signee ? <BadgeCheck data-icon="inline-start" /> : <ClockIcon data-icon="inline-start" />}
                       {o.signee ? 'Signée' : 'À signer'}
                     </Badge>
                   </button>

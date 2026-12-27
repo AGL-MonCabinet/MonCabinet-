@@ -1,10 +1,11 @@
-﻿import { useEffect, useState } from 'react';
+import { BadgeCheck, Ban, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Power, Search, Users } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import type { PlatformUser } from '../../types/api';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { EmptyState, ErrorState, Skeleton } from '../../components/ui/DataFeedback';
+import { Avatar, EmptyState, ErrorState, Skeleton } from '../../components/ui/DataFeedback';
 import { toast } from '../../components/ui/Toast';
 
 export function SuperAdminUsersPage() {
@@ -65,7 +66,7 @@ export function SuperAdminUsersPage() {
 
       <div className="card-surface p-4">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted dark:text-dark-text-muted" />
           <input
             type="text"
             value={search}
@@ -86,7 +87,7 @@ export function SuperAdminUsersPage() {
         <div className="card-surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
+              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:text-dark-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
                 <tr>
                   <th className="px-4 py-3">Utilisateur</th>
                   <th className="px-4 py-3">Établissement</th>
@@ -99,23 +100,29 @@ export function SuperAdminUsersPage() {
                 {filtered.map((u) => (
                   <tr key={u.id} className="hover:bg-light-surface-2/40 dark:hover:bg-dark-surface-2/40">
                     <td className="px-4 py-3">
-                      <p className="font-semibold">{u.nomComplet}</p>
-                      <p className="text-xs text-light-text-muted">
-                        {u.email} · {u.telephone}
-                      </p>
+                      <div className="flex items-center gap-3">
+                        <Avatar id={u.id} name={u.nomComplet} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{u.nomComplet}</p>
+                          <p className="truncate text-xs text-light-text-muted dark:text-dark-text-muted">
+                            {u.email} · {u.telephone}
+                          </p>
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-xs font-medium">{u.cabinetNom}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {u.roles.map((r) => (
-                          <Badge key={r} tone={r === 'SUPER_ADMIN' ? 'violet' : 'info'}>
+                          <Badge key={r} variant={r === 'SUPER_ADMIN' ? 'secondary' : 'outline'}>
+  <ShieldCheck data-icon="inline-start" />
                             {r}
                           </Badge>
                         ))}
                       </div>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge tone={u.actif ? 'success' : 'danger'}>{u.actif ? 'Actif' : 'Suspendu'}</Badge>
+                      <Badge variant={u.actif ? 'success' : 'destructive'}>{u.actif ? <BadgeCheck data-icon="inline-start" /> : <Ban data-icon="inline-start" />}{u.actif ? 'Actif' : 'Suspendu'}</Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
                       {!u.roles.includes('SUPER_ADMIN') && (

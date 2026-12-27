@@ -15,8 +15,11 @@ import ci.moncabinet.modules.superadmin.repository.PlatformPaymentRepository;
 import ci.moncabinet.modules.superadmin.repository.SupportTicketRepository;
 import ci.moncabinet.modules.tenant.domain.*;
 import ci.moncabinet.modules.tenant.dto.OnboardingDtos.CabinetDossierDetailDto;
+import ci.moncabinet.modules.tenant.dto.OnboardingDtos.ReviewDocumentRequest;
 import ci.moncabinet.modules.tenant.repository.*;
+import ci.moncabinet.modules.tenant.service.OnboardingDocumentStorageService;
 import ci.moncabinet.modules.tenant.service.OnboardingService;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
@@ -44,6 +47,7 @@ public class SuperAdminService {
     private final SupportTicketRepository ticketRepository;
     private final PlatformPaymentRepository paymentRepository;
     private final OnboardingService onboardingService;
+    private final OnboardingDocumentStorageService documentStorageService;
 
     public SuperAdminService(
             CabinetRepository cabinetRepository,
@@ -58,7 +62,8 @@ public class SuperAdminService {
             ConsultationRepository consultationRepository,
             SupportTicketRepository ticketRepository,
             PlatformPaymentRepository paymentRepository,
-            OnboardingService onboardingService
+            OnboardingService onboardingService,
+            OnboardingDocumentStorageService documentStorageService
     ) {
         this.cabinetRepository = cabinetRepository;
         this.abonnementRepository = abonnementRepository;
@@ -73,6 +78,7 @@ public class SuperAdminService {
         this.ticketRepository = ticketRepository;
         this.paymentRepository = paymentRepository;
         this.onboardingService = onboardingService;
+        this.documentStorageService = documentStorageService;
     }
 
     @Transactional(readOnly = true)
@@ -243,6 +249,10 @@ public class SuperAdminService {
         }
         if (req.statut() == StatutDossierCabinet.APPROUVE) {
             // The responsible account remains inactive until it creates its password.
+            if (dossier.getActivationToken() == null || dossier.getActivationToken().isBlank()) {
+                dossier.setActivationToken(OnboardingService.generateActivationToken());
+                dossierRepository.save(dossier);
+            }
             for (CabinetDocument doc : documentRepository.findByDossierIdOrderByIdAsc(dossier.getId())) {
                 doc.setStatut(StatutDocumentDossier.VALIDE);
                 documentRepository.save(doc);
@@ -270,6 +280,66 @@ public class SuperAdminService {
 
         return onboardingService.toDetailDto(dossier);
     }
+
+    @Transactional
+    public CabinetDossierDetailDto reviewDocument(
+            AuthenticatedUser admin,
+            Long dossierId,
+            Long docId,
+            ReviewDocumentRequest req
+    ) {
+        CabinetDossier dossier = dossierRepository.findById(dossierId)
+                .orElseThrow(() -> new ResourceNotFoundException("Dossier introuvable."));
+        CabinetDocument doc = documentRepository.findById(docId)
+                .filter(d -> d.getDossier().getId().equals(dossierId))
+                .orElseThrow(() -> new ResourceNotFoundException("Pièce justificative introuvable."));
+
+        if (req.statut() != StatutDocumentDossier.VALIDE && req.statut() != StatutDocumentDossier.A_REMPLACER) {
+            throw new BusinessException("INVALID_DOCUMENT_STATUS", "Le statut doit être VALIDE ou A_REMPLACER.");
+        }
+        if (req.statut() == StatutDocumentDossier.VALIDE
+                && (doc.getStoragePath() == null || doc.getStoragePath().isBlank())) {
+            throw new BusinessException("FILE_MISSING", "Impossible de valider une pièce sans fichier déposé.");
+        }
+
+        doc.setStatut(req.statut());
+        doc.setCommentaire(req.commentaire() != null && !req.commentaire().isBlank() ? req.commentaire().trim() : null);
+        documentRepository.save(doc);
+
+        if (req.statut() == StatutDocumentDossier.A_REMPLACER
+                && dossier.getStatut() != StatutDossierCabinet.APPROUVE
+                && dossier.getStatut() != StatutDossierCabinet.REJETE) {
+            dossier.setStatut(StatutDossierCabinet.COMPLEMENT_DEMANDE);
+            dossierRepository.save(dossier);
+        }
+
+        CabinetDossierHistory h = new CabinetDossierHistory();
+        h.setDossier(dossier);
+        h.setEvenement((req.statut() == StatutDocumentDossier.VALIDE ? "Pièce validée : " : "Pièce à remplacer : ") + doc.getLibelle());
+        h.setAuteur(admin.getFullName());
+        h.setDetails(doc.getCommentaire() != null ? doc.getCommentaire() : doc.getNomFichier());
+        h.setDateEvenement(Instant.now());
+        historyRepository.save(h);
+
+        return onboardingService.toDetailDto(dossier);
+    }
+
+    @Transactional(readOnly = true)
+    public DownloadedDocument loadDocument(Long dossierId, Long docId) {
+        CabinetDocument doc = documentRepository.findById(docId)
+                .filter(d -> d.getDossier().getId().equals(dossierId))
+                .orElseThrow(() -> new ResourceNotFoundException("Pièce justificative introuvable."));
+        Resource resource = documentStorageService.loadAsResource(doc.getStoragePath());
+        String filename = doc.getNomFichier() != null && !doc.getNomFichier().isBlank()
+                ? doc.getNomFichier()
+                : "document-" + doc.getId();
+        String contentType = doc.getContentType() != null && !doc.getContentType().isBlank()
+                ? doc.getContentType()
+                : "application/octet-stream";
+        return new DownloadedDocument(resource, filename, contentType);
+    }
+
+    public record DownloadedDocument(Resource resource, String filename, String contentType) {}
 
     @Transactional(readOnly = true)
     public List<PlatformUserDto> listPlatformUsers() {

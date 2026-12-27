@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { Bookmark as BookmarkIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Download, Receipt, Search } from 'lucide-react';
 import { apiFetch, downloadPdf } from '../../lib/api';
 import { formatDateTimeFr, formatFcfa, labelModePaiement } from '../../lib/format';
@@ -56,7 +57,7 @@ export function CashierJournalPage() {
           </p>
         </div>
         <div className="rounded-xl bg-light-primary/10 px-4 py-2 text-right dark:bg-dark-primary/15">
-          <p className="text-[11px] uppercase text-light-text-muted">Total affiché</p>
+          <p className="text-[11px] uppercase text-light-text-muted dark:text-dark-text-muted">Total affiché</p>
           <p className="font-mono text-lg font-semibold text-light-primary dark:text-dark-primary">
             {formatFcfa(totalFiltered)}
           </p>
@@ -65,7 +66,7 @@ export function CashierJournalPage() {
 
       <div className="card-surface flex flex-col justify-between gap-3 p-4 md:flex-row md:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-light-text-muted dark:text-dark-text-muted" />
           <input
             type="text"
             value={search}
@@ -102,7 +103,7 @@ export function CashierJournalPage() {
         <div className="card-surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
+              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:text-dark-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
                 <tr>
                   <th className="px-4 py-3">Date & Heure</th>
                   <th className="px-4 py-3">Facture</th>
@@ -122,9 +123,9 @@ export function CashierJournalPage() {
                     </td>
                     <td className="px-4 py-3 font-semibold">{p.patientNomComplet}</td>
                     <td className="px-4 py-3">
-                      <Badge tone="info">{labelModePaiement(p.modePaiement)}</Badge>
+                      <Badge variant="outline"><BookmarkIcon data-icon="inline-start" />{labelModePaiement(p.modePaiement)}</Badge>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-light-text-muted">
+                    <td className="px-4 py-3 font-mono text-xs text-light-text-muted dark:text-dark-text-muted">
                       {p.referenceTransaction ?? '—'}
                     </td>
                     <td className="px-4 py-3 text-right font-mono font-bold">

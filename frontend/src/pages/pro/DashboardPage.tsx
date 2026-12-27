@@ -1,18 +1,14 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Activity,
-  AlertCircle,
+  AlertTriangle,
   ArrowUpRight,
-  Calendar,
+  BadgeCheck,
+  CalendarPlus,
   CheckCircle2,
   Clock,
-  CreditCard,
   FileText,
-  Plus,
   Stethoscope,
-  TrendingUp,
-  UserCheck,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -22,9 +18,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -35,17 +28,27 @@ import { formatDateTimeFr, formatFcfa, formatTimeShort } from '../../lib/format'
 import { DEMO_ACCESS_TOKEN, useAuthStore } from '../../stores/authStore';
 import type { DashboardOverview, KpiMetric, RendezVous } from '../../types/api';
 import { RdvStatusBadge } from '../../components/ui/Badge';
+import { Badge as ShadcnBadge } from '../../components/ui/shadcn/badge';
 import { Button } from '../../components/ui/Button';
-import { Avatar, ErrorState, Skeleton } from '../../components/ui/DataFeedback';
+import { Avatar, ErrorState } from '../../components/ui/DataFeedback';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/shadcn/card';
+import { Skeleton } from '../../components/ui/shadcn/skeleton';
 import { toast } from '../../components/ui/Toast';
 
-const PIE_COLORS = ['#1B787B', '#2F8A8D', '#5B3FD9', '#B45309', '#64748B'];
+type PeriodKey = 'TODAY' | '7D' | '30D' | '90D';
+
+const PERIOD_OPTIONS: { key: PeriodKey; label: string; subtitle: string }[] = [
+  { key: 'TODAY', label: "Aujourd'hui", subtitle: 'journée en cours' },
+  { key: '7D', label: '7 jours', subtitle: '7 derniers jours' },
+  { key: '30D', label: '30 jours', subtitle: '30 derniers jours' },
+  { key: '90D', label: '90 jours', subtitle: '90 derniers jours' },
+];
 
 function createDemoDashboardOverview(period: string, cabinetNom: string): DashboardOverview {
-  const metric = (value: number, formattedValue: string): KpiMetric => ({
+  const metric = (value: number, formattedValue: string, deltaPercent = 0): KpiMetric => ({
     value,
     formattedValue,
-    deltaPercent: 0,
+    deltaPercent,
     subtitle: 'Donnée de démonstration',
   });
 
@@ -53,13 +56,13 @@ function createDemoDashboardOverview(period: string, cabinetNom: string): Dashbo
     period,
     cabinetNom,
     abonnementStatut: 'ESSAI',
-    joursRestantsAbonnement: 30,
-    rdvAujourdHui: metric(8, '8'),
-    patientsRecus: metric(5, '5'),
-    patientsEnAttente: metric(2, '2'),
-    chiffreAffairesJour: metric(125000, '125 000 FCFA'),
-    facturesImpayees: metric(3, '3'),
-    tauxAbsence: metric(5, '5 %'),
+    joursRestantsAbonnement: 24,
+    rdvAujourdHui: metric(8, '8', 12),
+    patientsRecus: metric(5, '5', 8),
+    patientsEnAttente: metric(2, '2', -4),
+    chiffreAffairesJour: metric(125000, '125 000 FCFA', 15),
+    facturesImpayees: metric(3, '3', 0),
+    tauxAbsence: metric(5, '5 %', -2),
     evolutionCa: [
       { label: 'Lun', value: 85000, secondaryValue: 62000 },
       { label: 'Mar', value: 112000, secondaryValue: 96000 },
@@ -75,12 +78,14 @@ function createDemoDashboardOverview(period: string, cabinetNom: string): Dashbo
       { label: 'Ven', value: 11, secondaryValue: 9 },
     ],
     repartitionPraticiens: [
-      { praticienNom: 'Dr Traoré', specialite: 'Médecine générale', couleur: '#1B787B', consultations: 18 },
-      { praticienNom: 'Dr Koné', specialite: 'Pédiatrie', couleur: '#2F8A8D', consultations: 12 },
+      { praticienNom: 'Dr Aminata Diallo', specialite: 'Médecine générale', couleur: '#1B787B', consultations: 18 },
+      { praticienNom: 'Dr Aya Kouassi', specialite: 'Pédiatrie', couleur: '#2F8A8D', consultations: 12 },
+      { praticienNom: 'Dr Moussa Traoré', specialite: 'Cardiologie', couleur: '#53635D', consultations: 9 },
     ],
     repartitionPaiements: [
       { mode: 'ESPECES', label: 'Espèces', montantFcfa: 85000, count: 6 },
-      { mode: 'ORANGE_MONEY', label: 'Mobile Money', montantFcfa: 40000, count: 3 },
+      { mode: 'ORANGE_MONEY', label: 'Orange Money', montantFcfa: 25000, count: 2 },
+      { mode: 'WAVE', label: 'Wave', montantFcfa: 15000, count: 1 },
     ],
     presenceVsAbsence: [
       { label: 'Présents', value: 8, secondaryValue: 0 },
@@ -88,9 +93,21 @@ function createDemoDashboardOverview(period: string, cabinetNom: string): Dashbo
     ],
     activiteRecente: [
       {
-        type: 'DEMO',
-        titre: 'Mode test activé',
-        description: 'Les informations affichées sont fictives.',
+        type: 'CONSULTATION',
+        titre: 'Consultation terminée',
+        description: 'Awa Koné · Dr Aminata Diallo',
+        timestamp: new Date().toISOString(),
+      },
+      {
+        type: 'PAIEMENT',
+        titre: 'Encaissement validé',
+        description: '15 000 FCFA · Espèces',
+        timestamp: new Date().toISOString(),
+      },
+      {
+        type: 'RDV',
+        titre: 'Patient arrivé à l’accueil',
+        description: 'Serge Gnahoré · 08:30',
         timestamp: new Date().toISOString(),
       },
     ],
@@ -129,7 +146,7 @@ export function DashboardPage() {
   const hasRole = useAuthStore((s) => s.hasRole);
   const navigate = useNavigate();
 
-  const [period, setPeriod] = useState<'TODAY' | '7D' | '30D' | '90D'>('7D');
+  const [period, setPeriod] = useState<PeriodKey>('7D');
   const [data, setData] = useState<DashboardOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -140,6 +157,19 @@ export function DashboardPage() {
   const isAdmin = hasRole('RESPONSABLE');
   const isSecretaire = hasRole('SECRETAIRE');
   const isDemoMode = import.meta.env.DEV && accessToken === DEMO_ACCESS_TOKEN;
+
+  const roleContext = isDoctor
+    ? 'Activité médicale'
+    : isCashier
+      ? 'Suivi de caisse'
+      : isAdmin
+        ? 'Pilotage du cabinet'
+        : 'Accueil et rendez-vous';
+
+  const periodMeta = useMemo(
+    () => PERIOD_OPTIONS.find((item) => item.key === period) ?? PERIOD_OPTIONS[1],
+    [period]
+  );
 
   const load = async (p = period) => {
     setLoading(true);
@@ -177,14 +207,14 @@ export function DashboardPage() {
             }
           : current
       );
-      toast.success('Mode test', `${rdv.patientNomComplet} a été marqué comme arrivé.`);
+      toast.success('Patient arrivé', `${rdv.patientNomComplet} a été enregistré à l’accueil.`);
       setBusyRdvId(null);
       return;
     }
 
     try {
       await apiFetch(`/api/agenda/rendez-vous/${rdv.id}/arrivee`, { method: 'POST' });
-      toast.success('Patient arrivé', `${rdv.patientNomComplet} a été enregistré à l'accueil.`);
+      toast.success('Patient arrivé', `${rdv.patientNomComplet} a été enregistré à l’accueil.`);
       await load();
     } catch (e) {
       toast.error('Impossible de valider', (e as Error).message);
@@ -196,16 +226,22 @@ export function DashboardPage() {
   if (loading && !data) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-24 w-full" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Skeleton className="h-32" />
-          <Skeleton className="h-32" />
-          <Skeleton className="h-32" />
-          <Skeleton className="h-32" />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-72" />
+          </div>
+          <Skeleton className="h-9 w-64" />
         </div>
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Skeleton className="h-80 lg:col-span-2" />
-          <Skeleton className="h-80" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Skeleton className="h-28 rounded-xl" />
+          <Skeleton className="h-28 rounded-xl" />
+          <Skeleton className="h-28 rounded-xl" />
+          <Skeleton className="h-28 rounded-xl" />
+        </div>
+        <div className="grid gap-4 lg:grid-cols-7">
+          <Skeleton className="h-80 rounded-xl lg:col-span-4" />
+          <Skeleton className="h-80 rounded-xl lg:col-span-3" />
         </div>
       </div>
     );
@@ -215,423 +251,494 @@ export function DashboardPage() {
     return <ErrorState message={error ?? 'Données indisponibles'} onRetry={() => void load()} />;
   }
 
-  const roleHeadline = isDoctor
-    ? 'Mon activité médicale'
-    : isCashier
-      ? 'Tableau de bord Caisse & Encaissements'
-      : isAdmin
-        ? 'Pilotage global du cabinet'
-        : 'Accueil & Accès secrétariat';
+  const chartSeries = isDoctor ? data.consultationsParJour : data.evolutionCa;
+  const hasChartData = chartSeries.some((point) => Number(point.value) > 0);
+
+  const rankedItems = isDoctor
+    ? data.repartitionPraticiens.map((item) => ({
+        label: item.praticienNom,
+        meta: item.specialite,
+        value: item.consultations,
+        formatted: `${item.consultations} cons.`,
+      }))
+    : data.repartitionPaiements.map((item) => ({
+        label: item.label,
+        meta: `${item.count} encaissement${item.count > 1 ? 's' : ''}`,
+        value: item.montantFcfa,
+        formatted: formatFcfa(item.montantFcfa),
+      }));
+
+  const maxRanked = Math.max(1, ...rankedItems.map((item) => item.value));
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Top Hero / Header */}
-      <div className="relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-[1.75rem] border border-light-outline-variant bg-gradient-to-br from-light-primary-container via-white to-white p-6 shadow-card dark:border-dark-outline-variant dark:from-dark-primary-container dark:via-dark-surface-container-low dark:to-dark-surface-container sm:p-8 lg:flex-row lg:items-center">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 -z-10 h-64 w-64 rounded-full border-[34px] border-light-primary/5 dark:border-dark-primary/10" />
-        <div>
+    <div className="space-y-6 animate-fade-in motion-reduce:animate-none">
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-light-primary/10 bg-white/70 px-3 py-1 text-xs font-semibold text-light-primary dark:border-dark-primary/20 dark:bg-dark-surface/40 dark:text-dark-primary">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand-green" />
-              {roleHeadline}
-            </span>
-            <span className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Abonnement {data.abonnementStatut} · {data.joursRestantsAbonnement} j restants
-            </span>
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+              Tableau de bord
+            </h1>
+            <ShadcnBadge
+              variant={
+                data.abonnementStatut === 'ACTIF'
+                  ? 'success'
+                  : data.abonnementStatut === 'ESSAI'
+                    ? 'secondary'
+                    : 'destructive'
+              }
+            >
+              {data.abonnementStatut === 'ACTIF' ? (
+                <BadgeCheck data-icon="inline-start" />
+              ) : data.abonnementStatut === 'ESSAI' ? (
+                <Clock data-icon="inline-start" />
+              ) : (
+                <AlertTriangle data-icon="inline-start" />
+              )}
+              {data.abonnementStatut === 'ESSAI'
+                ? `Essai · ${data.joursRestantsAbonnement} j restants`
+                : data.abonnementStatut === 'ACTIF'
+                  ? 'Abonnement actif'
+                  : 'Lecture seule'}
+            </ShadcnBadge>
           </div>
-          <h1 className="mt-3 font-display text-2xl font-semibold tracking-tight text-light-on-surface dark:text-dark-on-surface sm:text-3xl">
-            Bonjour, {user?.nomComplet}
-          </h1>
-          <p className="mt-1 text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {data.cabinetNom} — Synthèse temps réel de votre activité et file d'attente.
+          <p className="mt-1 text-sm text-muted-foreground">
+            {data.cabinetNom} · {roleContext} · {periodMeta.subtitle}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-xl border border-light-outline-variant bg-white/80 p-1 dark:border-dark-outline-variant dark:bg-dark-surface-container">
-            {(['TODAY', '7D', '30D', '90D'] as const).map((p) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Période d’analyse"
+            className="inline-flex h-9 items-center rounded-lg bg-muted p-1"
+          >
+            {PERIOD_OPTIONS.map((opt) => (
               <button
-                key={p}
+                key={opt.key}
                 type="button"
-                onClick={() => setPeriod(p)}
-                className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary dark:focus-visible:ring-dark-secondary ${
-                  period === p
-                    ? 'bg-light-secondary text-light-on-secondary shadow-sm dark:bg-dark-secondary dark:text-dark-on-secondary'
-                    : 'text-light-on-surface-variant hover:text-light-on-surface dark:text-dark-on-surface-variant dark:hover:text-dark-on-surface'
+                role="tab"
+                aria-selected={period === opt.key}
+                onClick={() => setPeriod(opt.key)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  period === opt.key
+                    ? 'bg-background text-foreground shadow-subtle'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {p === 'TODAY' ? "Aujourd'hui" : p}
+                {opt.label}
               </button>
             ))}
           </div>
 
           {isDoctor && (
             <Button
-              variant="secondary"
+              size="sm"
+              variant="primary"
+              className="h-9"
               icon={<Stethoscope className="h-4 w-4" />}
               onClick={() => navigate('/pro/nouvelle-consultation')}
             >
               Nouvelle consultation
             </Button>
           )}
+          {!isDoctor && (isSecretaire || isAdmin) && (
+            <Button
+              size="sm"
+              variant="primary"
+              className="h-9"
+              icon={<CalendarPlus className="h-4 w-4" />}
+              onClick={() => navigate('/pro/agenda')}
+            >
+              Nouveau RDV
+            </Button>
+          )}
           {(isCashier || isAdmin) && (
             <Button
-              variant="secondary"
+              size="sm"
+              variant={isDoctor || isAdmin ? 'secondary' : 'primary'}
+              className="h-9"
               icon={<Wallet className="h-4 w-4" />}
               onClick={() => navigate('/pro/encaissement')}
             >
               Encaisser
             </Button>
           )}
-          {(isSecretaire || isAdmin) && (
-            <Button
-              variant="secondary"
-              icon={<Plus className="h-4 w-4" />}
-              onClick={() => navigate('/pro/agenda')}
-            >
-              Nouveau RDV
-            </Button>
-          )}
         </div>
       </div>
 
-      {/* KPI Row */}
+      {/* KPI Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
+        <MetricCard
           title="Rendez-vous du jour"
           value={data.rdvAujourdHui.formattedValue}
-          subtitle={data.rdvAujourdHui.subtitle}
           delta={data.rdvAujourdHui.deltaPercent}
-          icon={Calendar}
-          accent="emerald"
+          hint="Planifiés sur la journée"
         />
-        <KpiCard
+        <MetricCard
           title="Patients en attente"
           value={data.patientsEnAttente.formattedValue}
-          subtitle={data.patientsEnAttente.subtitle}
           delta={data.patientsEnAttente.deltaPercent}
-          icon={Clock}
-          accent="amber"
+          hint="En file active"
         />
         {!isDoctor ? (
-          <KpiCard
-            title="Chiffre d'affaires"
+          <MetricCard
+            title="Chiffre d’affaires"
             value={data.chiffreAffairesJour.formattedValue}
-            subtitle={data.chiffreAffairesJour.subtitle}
             delta={data.chiffreAffairesJour.deltaPercent}
-            icon={TrendingUp}
-            accent="green"
+            hint={periodMeta.label}
           />
         ) : (
-          <KpiCard
+          <MetricCard
             title="Patients reçus"
             value={data.patientsRecus.formattedValue}
-            subtitle={data.patientsRecus.subtitle}
             delta={data.patientsRecus.deltaPercent}
-            icon={UserCheck}
-            accent="green"
+            hint={`Sur ${data.rdvAujourdHui.formattedValue} attendus`}
           />
         )}
         {isCashier || isAdmin ? (
-          <KpiCard
+          <MetricCard
             title="Factures impayées"
             value={data.facturesImpayees.formattedValue}
-            subtitle={data.facturesImpayees.subtitle}
             delta={data.facturesImpayees.deltaPercent}
-            icon={CreditCard}
-            accent="violet"
+            hint="À régulariser"
           />
         ) : (
-          <KpiCard
-            title="Taux d'absence"
+          <MetricCard
+            title="Taux d’absence"
             value={data.tauxAbsence.formattedValue}
-            subtitle={data.tauxAbsence.subtitle}
             delta={data.tauxAbsence.deltaPercent}
-            icon={Activity}
-            accent="violet"
+            hint={periodMeta.label}
           />
         )}
       </div>
 
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border border-light-outline-variant bg-white p-5 shadow-card dark:border-dark-outline-variant dark:bg-dark-surface-container lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-base font-bold text-light-on-surface dark:text-dark-on-surface">
-                {isDoctor ? 'Consultations & Affluence' : 'Évolution des encaissements (FCFA)'}
-              </h2>
-              <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Tendance sur la période sélectionnée
-              </p>
+      {/* Charts & Breakdown */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-7">
+        <Card className="lg:col-span-4">
+          <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
+            <div className="space-y-1">
+              <CardTitle className="text-[15px] font-semibold">
+                {isDoctor ? 'Consultations' : 'Encaissements'}
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {isDoctor
+                  ? `Volume quotidien sur les ${periodMeta.subtitle}`
+                  : `Recettes enregistrées en FCFA · ${periodMeta.subtitle}`}
+              </CardDescription>
             </div>
             {isAdmin && (
               <Link
                 to="/pro/rapports"
-                className="inline-flex items-center gap-1 rounded-lg text-xs font-semibold text-light-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:text-dark-primary dark:focus-visible:ring-dark-primary"
+                className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
-                Voir rapports <ArrowUpRight className="h-3.5 w-3.5" />
+                Rapports <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             )}
-          </div>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              {isDoctor ? (
-                <BarChart data={data.consultationsParJour}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="value" name="Consultations" fill="#1B787B" radius={[6, 6, 0, 0]} />
-                </BarChart>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[260px] w-full">
+              {hasChartData ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  {isDoctor ? (
+                    <BarChart data={chartSeries} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                      <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
+                      <XAxis
+                        dataKey="label"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        allowDecimals={false}
+                        tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                      />
+                      <Tooltip
+                        cursor={{ fill: 'hsl(var(--muted) / 0.5)' }}
+                        contentStyle={{
+                          backgroundColor: 'hsl(var(--popover))',
+                          borderColor: 'hsl(var(--border))',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                          color: 'hsl(var(--popover-foreground))',
+                        }}
+                      />
+                      <Bar
+                        dataKey="value"
+                        name="Consultations"
+                        fill="hsl(var(--primary))"
+                        radius={[4, 4, 0, 0]}
+                        maxBarSize={36}
+                      />
+                    </BarChart>
+                  ) : (
+                    <AreaChart data={chartSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="moncabinetRevenue" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.18} />
+                          <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
+                      <XAxis
+                        dataKey="label"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        width={60}
+                        tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                        tickFormatter={(val: number) => (val >= 1000 ? `${Math.round(val / 1000)}k` : String(val))}
+                      />
+                      <Tooltip
+                        formatter={(v: number) => formatFcfa(v)}
+                        contentStyle={{
+                          backgroundColor: 'hsl(var(--popover))',
+                          borderColor: 'hsl(var(--border))',
+                          borderRadius: '8px',
+                          fontSize: '12px',
+                          color: 'hsl(var(--popover-foreground))',
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="value"
+                        name="Recettes"
+                        stroke="hsl(var(--primary))"
+                        strokeWidth={2}
+                        fill="url(#moncabinetRevenue)"
+                      />
+                    </AreaChart>
+                  )}
+                </ResponsiveContainer>
               ) : (
-                <AreaChart data={data.evolutionCa}>
-                  <defs>
-                    <linearGradient id="caGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#1B787B" stopOpacity={0.35} />
-                      <stop offset="95%" stopColor="#1B787B" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v: number) => formatFcfa(v)} />
-                  <Area
-                    type="monotone"
-                    dataKey="value"
-                    name="Recettes"
-                    stroke="#1B787B"
-                    strokeWidth={2.5}
-                    fill="url(#caGrad)"
-                  />
-                </AreaChart>
+                <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/20 px-4 text-center">
+                  <Clock className="h-5 w-5 text-muted-foreground" />
+                  <p className="mt-2 text-sm font-medium text-foreground">
+                    Aucune donnée sur cette période
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Les courbes s’afficheront dès les premières consultations ou encaissements validés.
+                  </p>
+                </div>
               )}
-            </ResponsiveContainer>
-          </div>
-        </div>
+            </div>
+          </CardContent>
+        </Card>
 
-        <div className="rounded-2xl border border-light-outline-variant bg-white p-5 shadow-card dark:border-dark-outline-variant dark:bg-dark-surface-container">
-          <h2 className="font-display text-base font-bold text-light-on-surface dark:text-dark-on-surface">
-            {isDoctor ? 'Répartition par praticien' : 'Canaux de paiement'}
-          </h2>
-          <p className="mb-4 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {isDoctor ? 'Volume de consultations' : 'Espèces, Mobile Money & Carte'}
-          </p>
-          <div className="h-44 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={isDoctor ? data.repartitionPraticiens : data.repartitionPaiements}
-                  dataKey={isDoctor ? 'consultations' : 'montantFcfa'}
-                  nameKey={isDoctor ? 'praticienNom' : 'label'}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={42}
-                  outerRadius={68}
-                  paddingAngle={3}
-                >
-                  {(isDoctor ? data.repartitionPraticiens : data.repartitionPaiements).map((_, i) => (
-                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(v: number) => (isDoctor ? `${v} consultations` : formatFcfa(v))}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="mt-2 space-y-2">
-            {(isDoctor ? data.repartitionPraticiens : data.repartitionPaiements).slice(0, 4).map((item, i) => (
-              <div key={i} className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-2 text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }}
-                  />
-                  {'praticienNom' in item ? item.praticienNom : item.label}
-                </span>
-                <span className="font-mono font-semibold text-light-on-surface dark:text-dark-on-surface">
-                  {'consultations' in item ? `${item.consultations} cons.` : formatFcfa(item.montantFcfa)}
-                </span>
+        <Card className="lg:col-span-3">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-[15px] font-semibold">
+              {isDoctor ? 'Répartition par praticien' : 'Canaux de paiement'}
+            </CardTitle>
+            <CardDescription className="text-xs">
+              {isDoctor ? 'Volume de consultations par médecin' : 'Ventilation des recettes encaissées'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {rankedItems.length === 0 ? (
+              <div className="flex h-[200px] flex-col items-center justify-center rounded-lg border border-dashed border-border text-center">
+                <p className="text-xs text-muted-foreground">Aucune répartition disponible.</p>
               </div>
-            ))}
-          </div>
-        </div>
+            ) : (
+              rankedItems.slice(0, 5).map((item, idx) => {
+                const width = Math.max(4, Math.round((item.value / maxRanked) * 100));
+                return (
+                  <div key={idx} className="space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">{item.label}</p>
+                        {item.meta && (
+                          <p className="truncate text-xs text-muted-foreground">{item.meta}</p>
+                        )}
+                      </div>
+                      <span className="shrink-0 font-mono text-xs font-medium text-foreground tabular-nums">
+                        {item.formatted}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-full rounded-full transition-[width] duration-300 ${
+                          idx === 0 ? 'bg-primary' : 'bg-primary/45'
+                        }`}
+                        style={{ width: `${width}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Bottom Split: Queue & Activity */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border border-light-outline-variant bg-white p-5 shadow-card dark:border-dark-outline-variant dark:bg-dark-surface-container lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-base font-bold text-light-on-surface dark:text-dark-on-surface">
-                File d'attente & Prochains rendez-vous
-              </h2>
-              <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Action directe en un clic selon votre poste
-              </p>
+      {/* Queue & Activity */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-7">
+        <Card className="lg:col-span-4">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <div className="space-y-1">
+              <CardTitle className="text-[15px] font-semibold">
+                File d’attente & prochains rendez-vous
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Actions directes selon votre poste
+              </CardDescription>
             </div>
             <Link
               to="/pro/agenda"
-              className="text-xs font-semibold text-light-primary hover:underline dark:text-dark-primary"
+              className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
-              Tout l'agenda →
+              Voir l’agenda
             </Link>
-          </div>
+          </CardHeader>
+          <CardContent className="pt-0">
+            {data.prochainsRendezVous.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-10 text-center">
+                <CheckCircle2 className="h-5 w-5 text-primary" />
+                <p className="mt-2 text-sm font-medium text-foreground">File d’attente vide</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Aucun rendez-vous en attente pour le moment.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {data.prochainsRendezVous.slice(0, 6).map((rdv) => (
+                  <div
+                    key={rdv.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar id={rdv.patientId} name={rdv.patientNomComplet} size="sm" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {rdv.patientNomComplet}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          <span className="font-mono font-medium text-foreground tabular-nums">
+                            {formatTimeShort(rdv.heureDebut)}
+                          </span>{' '}
+                          · {rdv.motifLibelle} · {rdv.praticienNomComplet}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <RdvStatusBadge statut={rdv.statut} />
+                      {(isSecretaire || isAdmin) && rdv.statut === 'PLANIFIE' && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={busyRdvId === rdv.id}
+                          onClick={() => void markArrived(rdv)}
+                        >
+                          Marquer arrivé
+                        </Button>
+                      )}
+                      {isDoctor && (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={() => navigate(`/pro/dossiers/${rdv.patientId}`)}
+                        >
+                          Dossier
+                        </Button>
+                      )}
+                      {(isCashier || isAdmin) && rdv.factureId && rdv.factureStatut !== 'PAYEE' && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => navigate(`/pro/encaissement?factureId=${rdv.factureId}`)}
+                        >
+                          Encaisser
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
-          {data.prochainsRendezVous.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-light-outline-variant py-10 text-center dark:border-dark-outline-variant">
-              <CheckCircle2 className="h-8 w-8 text-light-primary/60 dark:text-dark-primary/60" />
-              <p className="mt-2 text-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Aucun rendez-vous en attente pour le moment.
+        <Card className="lg:col-span-3">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-[15px] font-semibold">Activité récente</CardTitle>
+            <CardDescription className="text-xs">Journal opérationnel du cabinet</CardDescription>
+          </CardHeader>
+          <CardContent className="pt-0">
+            {data.activiteRecente.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">
+                Aucune activité enregistrée récemment.
               </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-              {data.prochainsRendezVous.slice(0, 6).map((rdv) => (
-                <div key={rdv.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div className="flex items-center gap-3">
-                    <Avatar name={rdv.patientNomComplet} size="sm" />
-                    <div>
-                      <p className="text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
-                        {rdv.patientNomComplet}
-                      </p>
-                      <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        <span className="font-mono font-semibold text-light-primary dark:text-dark-primary">
-                          {formatTimeShort(rdv.heureDebut)}
-                        </span>{' '}
-                        · {rdv.motifLibelle} · {rdv.praticienNomComplet}
+            ) : (
+              <div className="divide-y divide-border">
+                {data.activiteRecente.slice(0, 6).map((act, idx) => (
+                  <div key={idx} className="flex items-start gap-3 py-2.5 first:pt-1 last:pb-0">
+                    <div
+                      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+                      aria-hidden="true"
+                    >
+                      {act.type === 'PAIEMENT' ? (
+                        <Wallet className="h-3.5 w-3.5" />
+                      ) : act.type === 'CONSULTATION' ? (
+                        <FileText className="h-3.5 w-3.5" />
+                      ) : (
+                        <Users className="h-3.5 w-3.5" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-medium text-foreground">{act.titre}</p>
+                      <p className="line-clamp-1 text-xs text-muted-foreground">{act.description}</p>
+                      <p className="mt-0.5 font-mono text-[11px] text-muted-foreground/80">
+                        {formatDateTimeFr(act.timestamp)}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <RdvStatusBadge statut={rdv.statut} />
-                    {(isSecretaire || isAdmin) && rdv.statut === 'PLANIFIE' && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        loading={busyRdvId === rdv.id}
-                        onClick={() => void markArrived(rdv)}
-                      >
-                        Marquer arrivé
-                      </Button>
-                    )}
-                    {isDoctor && (
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => navigate(`/pro/dossiers/${rdv.patientId}`)}
-                      >
-                        Dossier
-                      </Button>
-                    )}
-                    {(isCashier || isAdmin) && rdv.factureId && rdv.factureStatut !== 'PAYEE' && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => navigate(`/pro/encaissement?factureId=${rdv.factureId}`)}
-                      >
-                        Encaisser
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-light-outline-variant bg-white p-5 shadow-card dark:border-dark-outline-variant dark:bg-dark-surface-container">
-          <h2 className="font-display text-base font-bold text-light-on-surface dark:text-dark-on-surface">
-            Activité récente
-          </h2>
-          <p className="mb-4 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Journal opérationnel du cabinet
-          </p>
-          <div className="space-y-3.5">
-            {data.activiteRecente.slice(0, 6).map((act, idx) => (
-              <div key={idx} className="flex items-start gap-3">
-                <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-light-surface-container text-light-primary dark:bg-dark-surface-container-high dark:text-dark-primary">
-                  {act.type === 'PAIEMENT' ? (
-                    <Wallet className="h-3.5 w-3.5" />
-                  ) : act.type === 'CONSULTATION' ? (
-                    <FileText className="h-3.5 w-3.5" />
-                  ) : (
-                    <Users className="h-3.5 w-3.5" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-light-on-surface dark:text-dark-on-surface">
-                    {act.titre}
-                  </p>
-                  <p className="line-clamp-2 text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {act.description}
-                  </p>
-                  <p className="mt-0.5 text-[10px] text-light-on-surface-variant/75 dark:text-dark-on-surface-variant/75">
-                    {formatDateTimeFr(act.timestamp)}
-                  </p>
-                </div>
-              </div>
-            ))}
-            {data.activiteRecente.length === 0 && (
-              <div className="flex items-center gap-2 text-xs text-light-on-surface-variant">
-                <AlertCircle className="h-4 w-4" /> Aucune activité enregistrée récemment.
+                ))}
               </div>
             )}
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
 }
 
-function KpiCard({
+function MetricCard({
   title,
   value,
-  subtitle,
   delta,
-  icon: Icon,
-  accent,
+  hint,
 }: {
   title: string;
   value: string;
-  subtitle: string;
   delta: number;
-  icon: typeof Calendar;
-  accent: 'emerald' | 'amber' | 'green' | 'violet';
+  hint: string;
 }) {
-  const accentMap = {
-    emerald: 'bg-light-primary/10 text-light-primary dark:bg-dark-primary/15 dark:text-dark-primary',
-    amber: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-    green: 'bg-brand-green/10 text-brand-green',
-    violet: 'bg-brand-violet/10 text-brand-violet',
-  };
   return (
-    <div className="rounded-2xl border border-light-outline-variant bg-white p-5 shadow-card dark:border-dark-outline-variant dark:bg-dark-surface-container">
-      <div className="flex items-start justify-between">
-        <span className="text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          {title}
-        </span>
-        <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${accentMap[accent]}`}>
-          <Icon className="h-4 w-4" />
-        </div>
-      </div>
-      <div className="mt-3 flex items-baseline justify-between gap-2">
-        <p className="font-mono text-2xl font-semibold text-light-on-surface dark:text-dark-on-surface">
-          {value}
-        </p>
-        {delta !== 0 && (
+    <Card className="p-5">
+      <p className="text-xs font-medium text-muted-foreground">{title}</p>
+      <p className="mt-2 font-mono text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {delta !== 0 ? (
           <span
-            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+            className={
               delta > 0
-                ? 'bg-brand-green/10 text-brand-green dark:text-brand-green-light'
-                : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
-            }`}
+                ? 'font-medium text-primary'
+                : 'font-medium text-destructive'
+            }
           >
             {delta > 0 ? `+${delta}%` : `${delta}%`}
           </span>
-        )}
-      </div>
-      <p className="mt-1 text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">{subtitle}</p>
-    </div>
+        ) : null}
+        {delta !== 0 ? ' vs période préc.' : hint}
+      </p>
+    </Card>
   );
 }

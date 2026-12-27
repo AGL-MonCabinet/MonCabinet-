@@ -4,6 +4,7 @@ import { apiFetch, ApiClientError } from '../../lib/api';
 import { useAuthStore } from '../../stores/authStore';
 import { Patient, PatientAdminDetail, Sexe, UpdateMyPatientProfileRequest } from '../../types/api';
 import { Avatar, Skeleton } from '../../components/ui/DataFeedback';
+import { AvatarPicker } from '../../components/ui/AvatarPicker';
 import { toast } from '../../stores/toastStore';
 
 export const PatientProfilePage: React.FC = () => {
@@ -72,7 +73,7 @@ export const PatientProfilePage: React.FC = () => {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Avatar name={detail.patient.nomComplet} size="lg" color="#18181B" />
+          <Avatar id={user?.id ?? detail.patient.id} name={detail.patient.nomComplet} size="lg" color="#18181B" />
           <div>
             <h1 className="font-headline text-xl font-semibold">{detail.patient.nomComplet}</h1>
             <p className="text-xs font-mono text-zinc-500 mt-0.5">
@@ -84,6 +85,11 @@ export const PatientProfilePage: React.FC = () => {
           Vérifié par SMS
         </span>
       </section>
+
+      <AvatarPicker
+        userId={user?.id ?? detail.patient.id}
+        userName={detail.patient.nomComplet}
+      />
 
       <form
         onSubmit={handleSubmit}

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Lock, Save, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import type { RolePermissionRow } from '../../types/api';
@@ -56,7 +56,7 @@ export function AdminRolesPermissionsPage() {
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-light-border bg-light-surface p-5 dark:border-dark-border dark:bg-dark-surface sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-violet/10 text-brand-violet">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
@@ -81,7 +81,7 @@ export function AdminRolesPermissionsPage() {
         <div className="card-surface overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
+              <thead className="border-b border-light-border bg-light-surface-2/70 text-xs uppercase text-light-text-muted dark:text-dark-text-muted dark:border-dark-border dark:bg-dark-surface-2/70">
                 <tr>
                   <th className="px-5 py-3.5">Module / Permission</th>
                   <th className="px-4 py-3.5 text-center">Admin Cabinet</th>
@@ -97,7 +97,7 @@ export function AdminRolesPermissionsPage() {
                       <p className="font-semibold text-light-text-primary dark:text-dark-text-primary">
                         {row.label}
                       </p>
-                      <p className="font-mono text-[11px] text-light-text-muted">{row.key}</p>
+                      <p className="font-mono text-[11px] text-light-text-muted dark:text-dark-text-muted">{row.key}</p>
                     </td>
                     {(['admin', 'praticien', 'secretaire', 'caissiere'] as const).map((col) => (
                       <td key={col} className="px-4 py-3.5 text-center">
@@ -114,10 +114,10 @@ export function AdminRolesPermissionsPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center gap-2 border-t border-light-border bg-light-surface-2/50 px-5 py-3 text-xs text-light-text-secondary dark:border-dark-border dark:bg-dark-surface-2/50 dark:text-dark-text-secondary">
+          <div className="flex items-center gap-2 border-t border-light-border bg-light-surface-2/50 px-5 py-3 text-xs text-light-text-secondary dark:text-dark-text-secondary dark:border-dark-border dark:bg-dark-surface-2/50 dark:text-dark-text-secondary">
             <Lock className="h-3.5 w-3.5 text-light-primary" />
             <span>
-              Garantie plateforme : le secret médical (<Badge tone="success">Dossiers & Ordonnances</Badge>) reste
+              Garantie plateforme : le secret médical (<Badge variant="success"><Lock data-icon="inline-start" />Dossiers & Ordonnances</Badge>) reste
               verrouillé côté serveur au seul rôle <strong className="font-mono">PRATICIEN</strong>.
             </span>
           </div>

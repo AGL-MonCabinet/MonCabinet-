@@ -2,27 +2,17 @@ import React from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, RefreshCw } from 'lucide-react';
 import { Button } from './Button';
 
-export const Avatar: React.FC<{ name: string; color?: string; size?: 'sm' | 'md' | 'lg' }> = ({
-  name,
-  color,
-  size = 'md',
-}) => {
-  const initials = name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() || '')
-    .join('');
-  const dims = size === 'sm' ? 'w-8 h-8 text-xs' : size === 'lg' ? 'w-11 h-11 text-sm' : 'w-9 h-9 text-xs';
-  return (
-    <div
-      className={`${dims} rounded-full flex items-center justify-center font-semibold shrink-0 text-white`}
-      style={{ backgroundColor: color || '#1B787B' }}
-    >
-      {initials || 'MC'}
-    </div>
-  );
-};
+import { UserAvatar } from './UserAvatar';
+
+export const Avatar: React.FC<{
+  id?: string | number | null;
+  name: string;
+  src?: string | null;
+  color?: string;
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+}> = ({ id, name, src, color, size = 'md' }) => (
+  <UserAvatar id={id ?? name} name={name} src={src} color={color} size={size} />
+);
 
 export const Skeleton: React.FC<{ className?: string }> = ({ className = 'h-4 w-full' }) => (
   <div className={`animate-pulse rounded-lg bg-surface-border/60 ${className}`} />

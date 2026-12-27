@@ -16,13 +16,11 @@ import { ThemeToggle } from '../ui/ThemeToggle';
 import { Avatar } from '../ui/DataFeedback';
 import { NetworkStatusPill } from '../pwa/PwaStatusAndInstall';
 import { useAuthStore } from '../../stores/authStore';
-import { usePatientStore } from '../../stores/patientStore';
 import { apiFetch } from '../../lib/api';
+import { NotificationBell } from './NotificationBell';
 
 export const PatientLayout: React.FC = () => {
   const { user, refreshToken, clearSession } = useAuthStore();
-  const notifications = usePatientStore((s) => s.notifications);
-  const unreadCount = notifications.filter((n) => !n.read).length;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -65,10 +63,10 @@ export const PatientLayout: React.FC = () => {
   };
 
   const navCls = (active: boolean) =>
-    `px-3 py-1.5 rounded-lg text-sm transition-colors whitespace-nowrap ${
+    `relative px-3 py-1.5 rounded-md text-sm transition-colors whitespace-nowrap ${
       active
-        ? 'text-zinc-950 dark:text-white font-semibold bg-zinc-100 dark:bg-zinc-800/80'
-        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+        ? 'text-zinc-950 dark:text-white font-medium bg-zinc-100 dark:bg-zinc-800'
+        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 hover:text-zinc-950 dark:hover:bg-zinc-800 dark:hover:text-white'
     }`;
 
   const isSpecialitesActive =
@@ -81,13 +79,13 @@ export const PatientLayout: React.FC = () => {
     { to: '/patient/historique', label: 'Historique de mes consultations', icon: History },
     { to: '/patient/dossier-medical', label: 'Mon dossier médical', icon: FileHeart },
     { to: '/patient/favoris', label: 'Mes favoris', icon: Heart },
-    { to: '/patient/notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
+    { to: '/patient/notifications', label: 'Notifications', icon: Bell },
     { to: '/patient/parametres', label: 'Paramètres', icon: Settings },
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-zinc-950 dark:bg-[#09090B] dark:text-zinc-50">
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#09090B]/95 backdrop-blur-sm border-b border-zinc-200 dark:border-zinc-800 no-print">
+    <div className="min-h-screen flex flex-col bg-white text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
+      <header className="sticky top-0 z-30 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800 no-print">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6 lg:gap-8 min-w-0">
             <BrandLogo to="/patient" />
@@ -111,19 +109,7 @@ export const PatientLayout: React.FC = () => {
             </div>
             <ThemeToggle />
 
-            <Link
-              to="/patient/notifications"
-              aria-label="Notifications"
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 hover:border-zinc-300 dark:hover:text-white dark:hover:border-zinc-700 transition-colors"
-            >
-              <Bell className="w-4 h-4" aria-hidden="true" />
-              {unreadCount > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#1B787B]"
-                />
-              )}
-            </Link>
+            {user && <NotificationBell userId={user.id} notificationsPath="/patient/notifications" />}
 
             {user && (
               <div ref={menuRef} className="relative pl-2 border-l border-zinc-200 dark:border-zinc-800">
@@ -135,7 +121,7 @@ export const PatientLayout: React.FC = () => {
                   aria-label="Menu du compte patient"
                   className="flex items-center gap-2 rounded-lg p-1 sm:px-2 sm:py-1 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B787B]"
                 >
-                  <Avatar name={user.nomComplet} size="sm" color="#18181B" />
+                  <Avatar id={user.id} name={user.nomComplet} size="sm" color="#18181B" />
                   <span className="hidden sm:inline text-sm font-medium text-zinc-900 dark:text-zinc-100 max-w-[140px] truncate">
                     {user.nomComplet}
                   </span>
@@ -151,7 +137,7 @@ export const PatientLayout: React.FC = () => {
                   <div
                     role="menu"
                     aria-label="Menu patient"
-                    className="absolute right-0 mt-2 w-64 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] shadow-lg overflow-hidden z-50"
+                    className="absolute right-0 mt-2 w-64 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 shadow-lg overflow-hidden z-50"
                   >
                     <div className="px-4 py-3 border-b border-zinc-100 dark:border-zinc-800">
                       <p className="text-sm font-semibold text-zinc-950 dark:text-white truncate">
@@ -182,11 +168,6 @@ export const PatientLayout: React.FC = () => {
                               <Icon className="w-4 h-4 shrink-0 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
                               <span className="truncate">{item.label}</span>
                             </span>
-                            {item.badge && item.badge > 0 ? (
-                              <span className="text-xs font-mono font-medium text-[#1B787B] dark:text-[#2F8A8D]">
-                                {item.badge}
-                              </span>
-                            ) : null}
                           </Link>
                         );
                       })}
@@ -259,7 +240,7 @@ export const PatientLayout: React.FC = () => {
         <Outlet />
       </main>
 
-      <footer className="mt-16 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#09090B] no-print">
+      <footer className="mt-16 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 no-print">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
           <span>MonCabinet · Espace Patient · Protection des données (Loi n° 2013-450)</span>
           <div className="flex flex-wrap items-center gap-5">

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Activity, Building2, Users } from 'lucide-react';
 import {
   Area,
@@ -54,21 +54,21 @@ export function SuperAdminStatsPage() {
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card-surface p-5">
-          <div className="flex items-center justify-between text-xs text-light-text-secondary">
+          <div className="flex items-center justify-between text-xs text-light-text-secondary dark:text-dark-text-secondary">
             <span>Consultations plateforme</span>
             <Activity className="h-4 w-4 text-light-primary" />
           </div>
           <p className="mt-2 font-mono text-2xl font-semibold">{stats.totalConsultationsPlateforme}</p>
         </div>
         <div className="card-surface p-5">
-          <div className="flex items-center justify-between text-xs text-light-text-secondary">
+          <div className="flex items-center justify-between text-xs text-light-text-secondary dark:text-dark-text-secondary">
             <span>Patients uniques indexés</span>
-            <Users className="h-4 w-4 text-brand-violet" />
+            <Users className="h-4 w-4 text-primary" />
           </div>
           <p className="mt-2 font-mono text-2xl font-semibold">{stats.patientsUniquesPlateforme}</p>
         </div>
         <div className="card-surface p-5">
-          <div className="flex items-center justify-between text-xs text-light-text-secondary">
+          <div className="flex items-center justify-between text-xs text-light-text-secondary dark:text-dark-text-secondary">
             <span>Établissements enregistrés</span>
             <Building2 className="h-4 w-4 text-brand-green" />
           </div>

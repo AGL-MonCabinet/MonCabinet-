@@ -10,6 +10,7 @@ import {
   Upload,
   UserPlus,
 } from 'lucide-react';
+import { UserAvatar } from '../ui/UserAvatar';
 
 type OnboardingStep = {
   id: string;
@@ -187,9 +188,7 @@ const ActivationPreview: React.FC = () => (
           className="flex items-center justify-between gap-3 rounded-xl border border-light-outline-variant bg-light-surface px-3.5 py-2.5 dark:border-dark-outline-variant dark:bg-dark-surface-container-low"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-light-primary-container font-mono text-[11px] font-semibold text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container">
-              {member.initials}
-            </span>
+            <UserAvatar id={member.initials} name={member.name} size="sm" />
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-light-on-surface dark:text-dark-on-surface">
                 {member.name}
