@@ -86,6 +86,18 @@ const UserAvatarComponent: React.FC<UserAvatarProps> = ({
     return (primaryKey && state.preferences[primaryKey]) || (nameKey && state.preferences[nameKey]) || undefined;
   });
 
+  const savedPhoto = useAvatarStore((state) => {
+    if (!usePreference) return undefined;
+    const photos = state.photos ?? {};
+    return (primaryKey && photos[primaryKey]) || (nameKey && photos[nameKey]) || undefined;
+  });
+
+  const effectiveSrc = src ?? savedPhoto;
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [effectiveSrc]);
+
   const px = typeof size === 'number' ? size : SIZE_PX[size];
   const textCls = typeof size === 'number' ? 'text-xs' : SIZE_TEXT[size];
 
@@ -101,11 +113,11 @@ const UserAvatarComponent: React.FC<UserAvatarProps> = ({
 
   const wrapperCls = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-inset ring-black/5 dark:ring-white/10 ${className}`;
 
-  if (src && !imgFailed) {
+  if (effectiveSrc && !imgFailed) {
     return (
       <span className={wrapperCls} style={{ width: px, height: px }}>
         <img
-          src={src}
+          src={effectiveSrc}
           alt={name || 'Avatar utilisateur'}
           width={px}
           height={px}

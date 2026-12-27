@@ -123,7 +123,18 @@ export function SuperAdminVerificationsPage() {
                   <tr key={d.id} className="hover:bg-light-surface-2/40 dark:hover:bg-dark-surface-2/40">
                     <td className="px-4 py-3 font-mono text-xs font-medium text-primary">{d.numeroDossier}</td>
                     <td className="px-4 py-3">
-                      <p className="font-bold">{d.cabinetNom}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold">{d.cabinetNom}</p>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            d.typePromoteur === 'PHYSIQUE'
+                              ? 'bg-[#1B787B]/10 text-[#1B787B] dark:bg-[#76dcb4]/15 dark:text-[#76dcb4]'
+                              : 'bg-zinc-100 text-zinc-600 dark:bg-white/[0.08] dark:text-zinc-300'
+                          }`}
+                        >
+                          {d.typePromoteur === 'PHYSIQUE' ? 'Praticien seul' : 'Cabinet'}
+                        </span>
+                      </div>
                       <p className="text-xs text-light-text-muted dark:text-dark-text-muted">
                         {d.typeEtablissement} · {d.commune}, {d.ville}
                       </p>

@@ -70,23 +70,42 @@ export const ProLayout: React.FC = () => {
 
   if (!user) return null;
 
-  const visible = ALL_NAV_ITEMS.filter((item) => item.roles.some((role) => user.roles.includes(role)));
+  const isSoloPractitioner = user.roles.includes('PRATICIEN') && user.roles.includes('RESPONSABLE');
+  const SOLO_PATHS = new Set([
+    '/pro/dashboard',
+    '/pro/agenda',
+    '/pro/patients',
+    '/pro/dossiers',
+    '/pro/nouvelle-consultation',
+    '/pro/ordonnances',
+    '/pro/caisse',
+    '/pro/encaissement',
+    '/pro/parametres',
+    '/pro/notifications',
+    '/pro/aide',
+  ]);
+
+  const visible = isSoloPractitioner
+    ? ALL_NAV_ITEMS.filter((item) => SOLO_PATHS.has(item.to))
+    : ALL_NAV_ITEMS.filter((item) => item.roles.some((role) => user.roles.includes(role)));
   const sectionOrder = ['work', 'care', 'cash', 'admin'];
   const groups = sectionOrder
     .map((id) => ({
       id,
-      label: GROUP_LABELS[id],
+      label: isSoloPractitioner && id === 'work' ? 'Mon activité' : GROUP_LABELS[id],
       items: visible.filter((item) => item.section === id),
     }))
     .filter((group) => group.items.length > 0);
 
-  const primaryRoleLabel = user.roles.includes('PRATICIEN')
-    ? 'Praticien'
-    : user.roles.includes('RESPONSABLE')
-      ? 'Responsable'
-      : user.roles.includes('CAISSIERE')
-        ? 'Caissière'
-        : 'Secrétaire';
+  const primaryRoleLabel = isSoloPractitioner
+    ? 'Praticien indépendant'
+    : user.roles.includes('PRATICIEN')
+      ? 'Praticien'
+      : user.roles.includes('RESPONSABLE')
+        ? 'Responsable'
+        : user.roles.includes('CAISSIERE')
+          ? 'Caissière'
+          : 'Secrétaire';
 
   const handleLogout = async () => {
     try {
@@ -110,7 +129,7 @@ export const ProLayout: React.FC = () => {
       groups={groups}
       userName={user.nomComplet}
       userMeta={`${primaryRoleLabel} · ${user.cabinetNom || user.cabinetSlug || 'Cabinet'}`}
-      workspaceLabel="Espace cabinet"
+      workspaceLabel={isSoloPractitioner ? 'Praticien indépendant' : 'Espace cabinet'}
       userId={user.id}
       notificationsPath="/pro/notifications"
       settingsTo="/pro/parametres"

@@ -124,12 +124,14 @@ public class OnboardingService {
         cabinet.setActif(false); // Activated upon Super Admin approval
         cabinet = cabinetRepository.save(cabinet);
 
+        boolean isSolo = req.typePromoteur() == TypePromoteur.PHYSIQUE;
+
         Abonnement abo = new Abonnement();
         abo.setCabinet(cabinet);
         abo.setStatut(StatutAbonnement.ESSAI);
-        abo.setPlanCode("ESSENTIEL");
-        abo.setPlanNom("Cabinet Essentiel");
-        abo.setTarifAnnuelFcfa(350000L);
+        abo.setPlanCode(isSolo ? "SOLO" : "ESSENTIEL");
+        abo.setPlanNom(isSolo ? "Praticien indépendant" : "Cabinet Essentiel");
+        abo.setTarifAnnuelFcfa(isSolo ? 180000L : 350000L);
         abo.setDateDebut(today);
         abo.setDateFinEssai(today.plusDays(30));
         abo.setDateEcheance(today.plusDays(30));
@@ -142,7 +144,7 @@ public class OnboardingService {
         resp.setEmail(req.responsableEmail().trim().toLowerCase());
         resp.setTelephone(AuthService.normalizePhone(req.responsableTelephone()));
         resp.setPasswordHash(PENDING_PASSWORD_HASH);
-        resp.setRoles(Set.of(Role.RESPONSABLE));
+        resp.setRoles(isSolo ? Set.of(Role.RESPONSABLE, Role.PRATICIEN) : Set.of(Role.RESPONSABLE));
         resp.setActif(false);
         utilisateurRepository.save(resp);
 
@@ -202,7 +204,7 @@ public class OnboardingService {
         historyRepository.save(h);
 
         notificationService.notifyPlatformAdmins(
-                "Nouvelle demande de cabinet",
+                isSolo ? "Nouvelle demande praticien indépendant" : "Nouvelle demande de cabinet",
                 req.cabinetNom().trim() + " a soumis une demande d'inscription.",
                 "/super-admin/verifications"
         );
@@ -468,8 +470,9 @@ public class OnboardingService {
             );
         }
         return List.of(
-                new DocumentUploadItem("ARRETE_OUVERTURE", "Autorisation d'exercice & ouverture", "Délivrée par le Ministère de la Santé.", null, null),
-                new DocumentUploadItem("ORDRE_CNI", "CNI & Inscription à l'Ordre des Médecins", "Pièce d'identité et inscription ordinale.", null, null)
+                new DocumentUploadItem("AUTORISATION_EXERCICE", "Autorisation officielle d'exercice", "Document officiel indiquant le droit d'exercer.", null, null),
+                new DocumentUploadItem("ORDRE_CNI", "CNI / Passeport & Inscription à l'Ordre", "Pièce d'identité et justificatif d'inscription ordinale.", null, null),
+                new DocumentUploadItem("JUSTIFICATIF_LOCAL", "Justificatif du local / Diplôme (optionnel)", "Bail, attestation de domiciliation ou diplôme complémentaire.", null, null)
         );
     }
 

@@ -153,18 +153,21 @@ export function DashboardPage() {
   const [busyRdvId, setBusyRdvId] = useState<number | null>(null);
 
   const isDoctor = hasRole('PRATICIEN');
+  const isSoloPractitioner = isDoctor && hasRole('RESPONSABLE');
   const isCashier = hasRole('CAISSIERE') && !hasRole('RESPONSABLE') && !isDoctor;
   const isAdmin = hasRole('RESPONSABLE');
   const isSecretaire = hasRole('SECRETAIRE');
   const isDemoMode = import.meta.env.DEV && accessToken === DEMO_ACCESS_TOKEN;
 
-  const roleContext = isDoctor
-    ? 'Activité médicale'
-    : isCashier
-      ? 'Suivi de caisse'
-      : isAdmin
-        ? 'Pilotage du cabinet'
-        : 'Accueil et rendez-vous';
+  const roleContext = isSoloPractitioner
+    ? 'Tableau de bord praticien indépendant'
+    : isDoctor
+      ? 'Activité médicale'
+      : isCashier
+        ? 'Suivi de caisse'
+        : isAdmin
+          ? 'Pilotage du cabinet'
+          : 'Accueil et rendez-vous';
 
   const periodMeta = useMemo(
     () => PERIOD_OPTIONS.find((item) => item.key === period) ?? PERIOD_OPTIONS[1],
@@ -249,6 +252,188 @@ export function DashboardPage() {
 
   if (error || !data) {
     return <ErrorState message={error ?? 'Données indisponibles'} onRetry={() => void load()} />;
+  }
+
+  // Unified all-in-one dashboard for solo independent practitioners
+  if (isSoloPractitioner) {
+    const publicProfileUrl = user?.cabinetSlug ? `/c/${user.cabinetSlug}` : '/';
+    return (
+      <div className="space-y-6 animate-fade-in">
+        {/* Header */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#1B787B]/20 bg-[#1B787B]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#1B787B] dark:border-[#76dcb4]/25 dark:bg-[#76dcb4]/10 dark:text-[#76dcb4]">
+              <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Praticien indépendant · {data.cabinetNom}
+            </div>
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+              Bonjour, {user?.prenom || user?.nomComplet}
+            </h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Vos rendez-vous, votre caisse du jour et vos raccourcis au même endroit.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/pro/agenda">
+              <Button variant="secondary" icon={<CalendarPlus className="h-4 w-4" />}>
+                Créer un créneau
+              </Button>
+            </Link>
+            <Link to="/pro/encaissement">
+              <Button variant="primary" icon={<Wallet className="h-4 w-4" />}>
+                Encaisser
+              </Button>
+            </Link>
+          </div>
+        </div>
+
+        {/* 4 compact KPIs */}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-muted-foreground">RDV aujourd&apos;hui</p>
+              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{data.rdvAujourdHui.formattedValue}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-muted-foreground">En attente</p>
+              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{data.patientsEnAttente.formattedValue}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-muted-foreground">Caisse du jour</p>
+              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#1B787B] dark:text-[#76dcb4]">
+                {data.chiffreAffairesJour.formattedValue}
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-muted-foreground">Impayés</p>
+              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{data.facturesImpayees.formattedValue}</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Single unified grid: Appointments + Cash & Shortcuts */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Today's Appointments */}
+          <Card className="lg:col-span-8">
+            <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3">
+              <div>
+                <CardTitle className="text-base">Rendez-vous du jour</CardTitle>
+                <CardDescription>Validez l&apos;arrivée ou démarrez une consultation en un clic.</CardDescription>
+              </div>
+              <Link to="/pro/agenda" className="inline-flex items-center gap-1 text-xs font-medium text-[#1B787B] hover:underline dark:text-[#76dcb4]">
+                Tout l&apos;agenda <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            </CardHeader>
+            <CardContent className="divide-y divide-border p-0">
+              {data.prochainsRendezVous.length === 0 ? (
+                <div className="p-8 text-center text-sm text-muted-foreground">
+                  Aucun rendez-vous prévu aujourd&apos;hui.
+                </div>
+              ) : (
+                data.prochainsRendezVous.map((rdv) => (
+                  <div key={rdv.id || `${rdv.heureDebut}-${rdv.patientNomComplet}`} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="w-12 shrink-0 font-mono text-sm font-semibold tabular-nums text-foreground">
+                        {formatTimeShort(rdv.heureDebut)}
+                      </span>
+                      <Avatar id={rdv.patientId} name={rdv.patientNomComplet} size="sm" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">{rdv.patientNomComplet}</p>
+                        <p className="truncate text-xs text-muted-foreground">{rdv.motifLibelle}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <RdvStatusBadge statut={rdv.statut} />
+                      {rdv.statut === 'PLANIFIE' && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={busyRdvId === rdv.id}
+                          onClick={() => void markArrived(rdv)}
+                        >
+                          Arrivé
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => navigate(`/pro/nouvelle-consultation?patientId=${rdv.patientId}&rdvId=${rdv.id}`)}
+                      >
+                        Consulter
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Right: Caisse du jour + Quick Shortcuts */}
+          <div className="space-y-6 lg:col-span-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Wallet className="h-4 w-4 text-[#1B787B] dark:text-[#76dcb4]" /> Caisse du jour
+                </CardTitle>
+                <CardDescription>Répartition des encaissements.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="space-y-2">
+                  {data.repartitionPaiements.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Aucun encaissement enregistré.</p>
+                  ) : (
+                    data.repartitionPaiements.map((item) => (
+                      <div key={item.mode} className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">{item.label}</span>
+                        <span className="font-mono font-semibold tabular-nums">{formatFcfa(item.montantFcfa)}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="border-t border-border pt-3 flex items-center justify-between gap-2">
+                  <Link to="/pro/caisse" className="text-xs font-medium text-muted-foreground hover:text-foreground">
+                    Voir la caisse
+                  </Link>
+                  <Link to="/pro/encaissement" className="text-xs font-semibold text-[#1B787B] hover:underline dark:text-[#76dcb4]">
+                    Nouvel encaissement →
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Raccourcis</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-2">
+                <Link to="/pro/patients" className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm hover:border-[#1B787B] dark:hover:border-[#76dcb4]">
+                  <span className="flex items-center gap-2"><Users className="h-4 w-4 text-muted-foreground" /> Mes patients</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
+                </Link>
+                <Link to="/pro/nouvelle-consultation" className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm hover:border-[#1B787B] dark:hover:border-[#76dcb4]">
+                  <span className="flex items-center gap-2"><Stethoscope className="h-4 w-4 text-muted-foreground" /> Nouvelle consultation</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
+                </Link>
+                <Link to="/pro/ordonnances" className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm hover:border-[#1B787B] dark:hover:border-[#76dcb4]">
+                  <span className="flex items-center gap-2"><FileText className="h-4 w-4 text-muted-foreground" /> Ordonnances</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
+                </Link>
+                <Link to={publicProfileUrl} className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm hover:border-[#1B787B] dark:hover:border-[#76dcb4]">
+                  <span className="flex items-center gap-2"><BadgeCheck className="h-4 w-4 text-muted-foreground" /> Ma fiche publique</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
+                </Link>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const chartSeries = isDoctor ? data.consultationsParJour : data.evolutionCa;

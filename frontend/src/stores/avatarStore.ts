@@ -87,14 +87,18 @@ export function getDefaultAvatarConfig(seedInput: string): AvatarPreference {
 
 interface AvatarStoreState {
   preferences: Record<string, AvatarPreference>;
+  photos: Record<string, string>;
   setPreference: (userKey: string | number, pref: AvatarPreference) => void;
   resetPreference: (userKey: string | number) => void;
+  setPhoto: (userKey: string | number, dataUrl: string) => void;
+  removePhoto: (userKey: string | number) => void;
 }
 
 export const useAvatarStore = create<AvatarStoreState>()(
   persist(
     (set) => ({
       preferences: {},
+      photos: {},
       setPreference: (userKey, pref) => {
         const key = normalizeAvatarKey(userKey);
         if (!key) return;
@@ -112,6 +116,25 @@ export const useAvatarStore = create<AvatarStoreState>()(
           const next = { ...state.preferences };
           delete next[key];
           return { preferences: next };
+        });
+      },
+      setPhoto: (userKey, dataUrl) => {
+        const key = normalizeAvatarKey(userKey);
+        if (!key) return;
+        set((state) => ({
+          photos: {
+            ...state.photos,
+            [key]: dataUrl,
+          },
+        }));
+      },
+      removePhoto: (userKey) => {
+        const key = normalizeAvatarKey(userKey);
+        if (!key) return;
+        set((state) => {
+          const next = { ...state.photos };
+          delete next[key];
+          return { photos: next };
         });
       },
     }),

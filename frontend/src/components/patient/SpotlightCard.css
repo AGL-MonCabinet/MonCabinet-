@@ -1,80 +1,26 @@
 .rb-spotlight-card {
-  --mouse-x: 50%;
-  --mouse-y: 50%;
-  --spotlight-color: rgba(27, 120, 123, 0.12);
-  --spotlight-border: rgba(27, 120, 123, 0.28);
   position: relative;
   overflow: hidden;
   border-radius: 1rem;
   border: 1px solid rgb(228 228 231);
   background-color: #ffffff;
-  transition:
-    border-color 180ms ease,
-    box-shadow 220ms ease,
-    transform 180ms ease;
+  transition: border-color 150ms ease, box-shadow 180ms ease;
 }
 
 .dark .rb-spotlight-card {
-  --spotlight-color: rgba(118, 220, 180, 0.11);
-  --spotlight-border: rgba(118, 220, 180, 0.28);
   border-color: rgb(39 39 42);
   background-color: #111113;
-}
-
-.rb-spotlight-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 280ms ease;
-  background: radial-gradient(
-    420px circle at var(--mouse-x) var(--mouse-y),
-    var(--spotlight-color),
-    transparent 62%
-  );
-  z-index: 0;
-}
-
-.rb-spotlight-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 280ms ease;
-  background: radial-gradient(
-    280px circle at var(--mouse-x) var(--mouse-y),
-    var(--spotlight-border),
-    transparent 60%
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  z-index: 2;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .rb-spotlight-card:hover {
     border-color: rgb(212 212 216);
-    box-shadow: 0 10px 30px -18px rgba(15, 23, 42, 0.16);
+    box-shadow: 0 6px 20px -16px rgba(15, 23, 42, 0.14);
   }
 
   .dark .rb-spotlight-card:hover {
     border-color: rgb(63 63 70);
-    box-shadow: 0 14px 36px -20px rgba(0, 0, 0, 0.65);
-  }
-
-  .rb-spotlight-card:hover::before,
-  .rb-spotlight-card:hover::after {
-    opacity: 1;
+    box-shadow: 0 8px 24px -18px rgba(0, 0, 0, 0.55);
   }
 }
 
@@ -87,9 +33,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rb-spotlight-card,
-  .rb-spotlight-card::before,
-  .rb-spotlight-card::after {
+  .rb-spotlight-card {
     transition: none;
   }
 }

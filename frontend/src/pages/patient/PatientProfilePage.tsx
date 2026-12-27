@@ -1,15 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Camera, Trash2 } from 'lucide-react';
 import { apiFetch, ApiClientError } from '../../lib/api';
 import { useAuthStore } from '../../stores/authStore';
+import { normalizeAvatarKey, useAvatarStore } from '../../stores/avatarStore';
 import { Patient, PatientAdminDetail, Sexe, UpdateMyPatientProfileRequest } from '../../types/api';
 import { Avatar, Skeleton } from '../../components/ui/DataFeedback';
-import { AvatarPicker } from '../../components/ui/AvatarPicker';
 import { toast } from '../../stores/toastStore';
+
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
 export const PatientProfilePage: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const setPhoto = useAvatarStore((s) => s.setPhoto);
+  const removePhoto = useAvatarStore((s) => s.removePhoto);
+  const allPhotos = useAvatarStore((s) => s.photos);
 
   const { data: detail, isLoading } = useQuery({
     queryKey: ['patient-space'],
@@ -69,27 +76,90 @@ export const PatientProfilePage: React.FC = () => {
     });
   };
 
+  const avatarUserId = user?.id ?? detail.patient.id;
+  const avatarKey = normalizeAvatarKey(avatarUserId);
+  const hasPhoto = Boolean(allPhotos?.[avatarKey]);
+
+  const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Format non supporté', 'Sélectionnez une image JPG, PNG ou WebP.');
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      toast.error('Fichier trop volumineux', 'La photo ne doit pas dépasser 2 Mo.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPhoto(avatarUserId, reader.result);
+        toast.success('Photo mise à jour', 'Votre photo de profil a été enregistrée.');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemovePhoto = () => {
+    removePhoto(avatarUserId);
+    toast.info('Photo supprimée', 'Votre photo de profil a été retirée.');
+  };
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Avatar id={user?.id ?? detail.patient.id} name={detail.patient.nomComplet} size="lg" color="#18181B" />
+          <div className="relative">
+            <Avatar id={avatarUserId} name={detail.patient.nomComplet} size="xl" color="#18181B" />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label="Importer une photo de profil"
+              className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-[#1B787B] text-white shadow-sm transition-colors hover:bg-[#166366] dark:border-[#111113] dark:bg-[#76dcb4] dark:text-[#07110d]"
+            >
+              <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
           <div>
             <h1 className="font-headline text-xl font-semibold">{detail.patient.nomComplet}</h1>
             <p className="text-xs font-mono text-zinc-500 mt-0.5">
               {detail.patient.telephone} · {user?.cabinetNom}
             </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handlePhotoChange}
+                className="sr-only"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition-colors hover:border-[#1B787B] hover:text-[#1B787B] dark:border-zinc-800 dark:bg-[#17191c] dark:text-zinc-200 dark:hover:border-[#76dcb4] dark:hover:text-[#76dcb4]"
+              >
+                <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                {hasPhoto ? 'Changer la photo' : 'Importer une photo'}
+              </button>
+              {hasPhoto && (
+                <button
+                  type="button"
+                  onClick={handleRemovePhoto}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Supprimer
+                </button>
+              )}
+            </div>
           </div>
         </div>
         <span className="text-xs text-zinc-500 border border-zinc-200 dark:border-zinc-800 rounded-md px-2.5 py-1">
           Vérifié par SMS
         </span>
       </section>
-
-      <AvatarPicker
-        userId={user?.id ?? detail.patient.id}
-        userName={detail.patient.nomComplet}
-      />
 
       <form
         onSubmit={handleSubmit}

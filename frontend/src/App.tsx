@@ -26,7 +26,6 @@ import { PublicInfoPage } from './pages/public/PublicInfoPage';
 import { PatientSpacePage } from './pages/public/PatientSpacePage';
 
 // Patient authenticated pages
-import { PatientHomePage } from './pages/patient/PatientHomePage';
 import { PatientDoctorDetailPage } from './pages/patient/PatientDoctorDetailPage';
 import { PatientClinicDetailPage } from './pages/patient/PatientClinicDetailPage';
 import { PatientBookingPage } from './pages/patient/PatientBookingPage';
@@ -178,8 +177,8 @@ export function App() {
             </RoleRoute>
           }
         >
-          <Route index element={<PatientHomePage />} />
-          <Route path="recherche" element={<PatientHomePage />} />
+          <Route index element={<Navigate to="/" replace />} />
+          <Route path="recherche" element={<Navigate to="/" replace />} />
           <Route path="medecins/:doctorId" element={<PatientDoctorDetailPage />} />
           <Route path="cliniques/:slug" element={<PatientClinicDetailPage />} />
           <Route path="reserver" element={<PatientBookingPage />} />

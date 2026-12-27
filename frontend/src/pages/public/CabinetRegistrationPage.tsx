@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, Check, CheckCircle2, Copy, FileUp, ShieldCheck, Trash2 } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { ArrowLeft, BadgeCheck, Building2, Camera, Check, CheckCircle2, Copy, FileUp, Info, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import { apiFetch, ApiClientError } from '../../lib/api';
 import { Badge } from '../../components/ui/Badge';
 import { BrandLogo } from '../../components/ui/BrandLogo';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { CabinetDossierDetail, PublicPlatformSettings, TypePromoteur } from '../../types/api';
+import { useAvatarStore } from '../../stores/avatarStore';
 import { toast } from '../../stores/toastStore';
 import { CabinetMapPicker } from '../../components/public/CabinetMapPicker';
 
@@ -52,7 +54,9 @@ const formatBytesLabel = (bytes: number) => {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} Mo`;
 };
 
-const STEPS = [
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
+const CABINET_STEPS = [
   { id: 1, num: '01', label: 'Responsable' },
   { id: 2, num: '02', label: 'Cabinet' },
   { id: 3, num: '03', label: 'Juridique' },
@@ -60,15 +64,36 @@ const STEPS = [
   { id: 5, num: '05', label: 'Récapitulatif' },
   { id: 6, num: '06', label: 'Confirmation' },
 ];
+
+const SOLO_STEPS = [
+  { id: 1, num: '01', label: 'Identité' },
+  { id: 2, num: '02', label: 'Local & Carte' },
+  { id: 4, num: '03', label: 'Documents' },
+  { id: 5, num: '04', label: 'Récapitulatif' },
+  { id: 6, num: '05', label: 'Confirmation' },
+];
 const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const stepSectionClass =
   'flex flex-col gap-5';
 
 export const CabinetRegistrationPage: React.FC = () => {
   const [searchParams] = useSearchParams();
+  const reduceMotion = useReducedMotion();
+  const setStoredPhoto = useAvatarStore((s) => s.setPhoto);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const modeParam = searchParams.get('mode');
+  const initialMode: 'CABINET' | 'SOLO' | null =
+    modeParam === 'solo' ? 'SOLO' : modeParam === 'cabinet' ? 'CABINET' : null;
+  const [registrationMode, setRegistrationMode] = useState<'CABINET' | 'SOLO' | null>(initialMode);
+  const isSolo = registrationMode === 'SOLO';
+  const activeSteps = isSolo ? SOLO_STEPS : CABINET_STEPS;
+
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const selectedPlanParam = searchParams.get('plan');
-  const selectedPlanLabel =
-    selectedPlanParam === 'annuel'
+  const selectedPlanLabel = isSolo
+    ? '15 000 FCFA / mois après essai'
+    : selectedPlanParam === 'annuel'
       ? 'Offre annuelle · 350 000 FCFA / an'
       : selectedPlanParam === 'mensuel'
         ? 'Offre mensuelle · 30 000 FCFA / mois'
@@ -109,7 +134,7 @@ export const CabinetRegistrationPage: React.FC = () => {
     responsableEmail: '',
     responsableTelephone: '',
     cabinetNom: '',
-    typeEtablissement: '',
+    typeEtablissement: initialMode === 'SOLO' ? 'Cabinet médical' : '',
     specialitePrincipale: '',
     adresse: '',
     commune: '',
@@ -121,7 +146,7 @@ export const CabinetRegistrationPage: React.FC = () => {
     responsableMedicoLegal: '',
     dateCreationEtablissement: '',
     horaires: 'Lun - Sam • 07:30 - 19:00',
-    typePromoteur: 'MORALE' as TypePromoteur,
+    typePromoteur: (initialMode === 'SOLO' ? 'PHYSIQUE' : 'MORALE') as TypePromoteur,
     raisonSociale: '',
     formeJuridique: '',
     numeroRccm: '',
@@ -133,16 +158,50 @@ export const CabinetRegistrationPage: React.FC = () => {
     numeroOrdre: '',
   });
 
+  const handleSwitchMode = (mode: 'CABINET' | 'SOLO') => {
+    if (mode === registrationMode) return;
+    setRegistrationMode(mode);
+    setStep(1);
+    setSelectedFiles({});
+    setForm((prev) => ({
+      ...prev,
+      typePromoteur: mode === 'SOLO' ? 'PHYSIQUE' : 'MORALE',
+      typeEtablissement: mode === 'SOLO' ? 'Cabinet médical' : prev.typeEtablissement,
+    }));
+  };
+
+  const handlePhotoSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Format non accepté', 'Veuillez importer une image JPG, PNG ou WebP.');
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      toast.error('Image trop volumineuse', 'La taille maximale est de 2 Mo.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPhotoPreview(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const docs =
-    form.typePromoteur === 'MORALE'
+    !isSolo && form.typePromoteur === 'MORALE'
       ? [
           { codeType: 'ARRETE_OUVERTURE', libelle: "Arrêté ministériel d'autorisation d'ouverture", description: 'Délivré par le Ministère de la Santé (MSHPCMU).' },
           { codeType: 'RCCM_DFE', libelle: 'Attestation de conformité & RCCM / DFE', description: "Pièces juridiques de l'entreprise et certificat de conformité." },
           { codeType: 'ORDRE_CNI', libelle: "CNI du promoteur & Attestation d'inscription à l'Ordre", description: "Justificatif d'identité et attestation ordinale." },
         ]
       : [
-          { codeType: 'ARRETE_OUVERTURE', libelle: "Autorisation d'exercice & ouverture", description: 'Délivrée par le Ministère de la Santé.' },
-          { codeType: 'ORDRE_CNI', libelle: "CNI & Inscription à l'Ordre des Médecins", description: "Pièce d'identité et inscription ordinale." },
+          { codeType: 'AUTORISATION_EXERCICE', libelle: "Autorisation officielle d'exercice", description: "Document officiel indiquant que le praticien a le droit d'exercer." },
+          { codeType: 'ORDRE_CNI', libelle: "CNI / Passeport & Inscription à l'Ordre", description: "Pièce d'identité et justificatif d'inscription ordinale." },
+          { codeType: 'JUSTIFICATIF_LOCAL', libelle: 'Justificatif du local / Diplôme (optionnel)', description: 'Bail, attestation de domiciliation ou diplôme complémentaire.' },
         ];
 
   const resolvedTypeEtablissement =
@@ -220,7 +279,11 @@ export const CabinetRegistrationPage: React.FC = () => {
   };
 
   const goToNextStep = () => {
-    if (validateCurrentStep()) setStep((current) => Math.min(current + 1, 5));
+    if (!validateCurrentStep()) return;
+    setStep((current) => {
+      if (isSolo && current === 2) return 4;
+      return Math.min(current + 1, 5);
+    });
   };
 
   const handleCopyDossierCode = async (code: string) => {
@@ -269,7 +332,7 @@ export const CabinetRegistrationPage: React.FC = () => {
       setStep(2);
       return;
     }
-    if (!validateStep3()) {
+    if (!isSolo && !validateStep3()) {
       toast.error('Informations juridiques incomplètes', 'Renseignez les informations du promoteur pour continuer.');
       setStep(3);
       return;
@@ -296,15 +359,15 @@ export const CabinetRegistrationPage: React.FC = () => {
           horaires: form.horaires.trim() || null,
           responsableMedicoLegal: form.responsableMedicoLegal || null,
           dateCreationEtablissement: form.dateCreationEtablissement || null,
-          typePromoteur: form.typePromoteur,
-          raisonSociale: form.raisonSociale || null,
-          formeJuridique: form.formeJuridique || null,
-          numeroRccm: form.numeroRccm || null,
-          numeroDfe: form.numeroDfe || null,
-          representantLegal: form.representantLegal || null,
-          promoteurNom: form.promoteurNom || null,
-          promoteurTelephone: form.promoteurTelephone || null,
-          promoteurCni: form.promoteurCni || null,
+          typePromoteur: isSolo ? 'PHYSIQUE' : form.typePromoteur,
+          raisonSociale: isSolo ? null : form.raisonSociale || null,
+          formeJuridique: isSolo ? null : form.formeJuridique || null,
+          numeroRccm: isSolo ? null : form.numeroRccm || null,
+          numeroDfe: isSolo ? null : form.numeroDfe || null,
+          representantLegal: isSolo ? null : form.representantLegal || null,
+          promoteurNom: isSolo ? `${form.responsablePrenom.trim()} ${form.responsableNom.trim()}` : form.promoteurNom || null,
+          promoteurTelephone: isSolo ? form.responsableTelephone : form.promoteurTelephone || null,
+          promoteurCni: isSolo ? null : form.promoteurCni || null,
           numeroOrdre: form.numeroOrdre.trim() || null,
           cguAcceptees: cguAccepted,
         }),
@@ -326,6 +389,10 @@ export const CabinetRegistrationPage: React.FC = () => {
         }
       }
 
+      if (photoPreview && res.cabinetSlug) {
+        setStoredPhoto(res.cabinetSlug, photoPreview);
+        if (res.cabinetId) setStoredPhoto(res.cabinetId, photoPreview);
+      }
       setCreatedDossier(res);
       setStep(6);
       if (failedUploads > 0) {
@@ -368,34 +435,111 @@ export const CabinetRegistrationPage: React.FC = () => {
             data-testid="cabinet-registration-panel"
             className="w-full overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm"
           >
-            <div className="flex flex-col justify-between gap-4 border-b border-border px-6 py-6 sm:flex-row sm:items-start sm:px-9 sm:py-7">
-              <div>
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <Badge variant="outline">
-                    <ShieldCheck data-icon="inline-start" />
-                    Espace cabinet · Inscription
-                  </Badge>
-                  <Badge variant="success">
-                    <BadgeCheck data-icon="inline-start" />
-                    30 jours d&apos;essai gratuit
-                  </Badge>
-                  {selectedPlanLabel && (
-                    <Badge variant="secondary">
-                      {selectedPlanLabel}
+            <div className="flex flex-col gap-5 border-b border-border px-6 py-6 sm:px-9 sm:py-7">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                <div>
+                  <div className="mb-3 flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">
+                      <ShieldCheck data-icon="inline-start" />
+                      {registrationMode === null
+                        ? 'Inscription · MonCabinet'
+                        : isSolo
+                          ? 'Praticien indépendant · Inscription'
+                          : 'Espace cabinet · Inscription'}
                     </Badge>
-                  )}
+                    <Badge variant="success">
+                      <BadgeCheck data-icon="inline-start" />
+                      30 jours d&apos;essai gratuit
+                    </Badge>
+                    {registrationMode !== null && selectedPlanLabel && (
+                      <Badge variant="secondary">
+                        {selectedPlanLabel}
+                      </Badge>
+                    )}
+                  </div>
+                  <h1 className="font-headline text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                    {registrationMode === null
+                      ? 'Quel espace souhaitez-vous créer ?'
+                      : isSolo
+                        ? 'Créez votre compte praticien'
+                        : 'Créez votre dossier cabinet'}
+                  </h1>
+                  <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
+                    {registrationMode === null
+                      ? 'Choisissez la formule adaptée à votre activité pour accéder au formulaire correspondant.'
+                      : isSolo
+                        ? 'Un espace unique pour gérer vos rendez-vous, vos patients et votre caisse (local fixe requis).'
+                        : 'Quelques étapes simples pour présenter votre établissement et préparer son instruction par MonCabinet.'}
+                  </p>
                 </div>
-                <h1 className="font-headline text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                  Créez votre dossier cabinet
-                </h1>
-                <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-                  Quelques étapes simples pour présenter votre établissement et préparer son instruction par MonCabinet.
-                </p>
+                {registrationMode !== null ? (
+                  <div className="flex shrink-0 items-center gap-2 self-start">
+                    {step !== 6 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRegistrationMode(null);
+                          setStep(1);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                        Changer de type
+                      </button>
+                    )}
+                    <Badge variant="secondary" className="font-mono">
+                      Étape {Math.max(1, activeSteps.findIndex((s) => s.id === step) + 1)} / {activeSteps.length}
+                    </Badge>
+                  </div>
+                ) : null}
               </div>
-              <Badge variant="secondary" className="shrink-0 self-start font-mono">
-                Étape {step} / {STEPS.length}
-              </Badge>
             </div>
+
+            {registrationMode === null ? (
+              <div className="grid grid-cols-1 gap-6 p-6 sm:p-10 md:grid-cols-2">
+                {[
+                  {
+                    id: 'CABINET' as const,
+                    title: 'Cabinet / Clinique',
+                    icon: Building2,
+                    iconWrap:
+                      'bg-[#1B787B]/10 text-[#1B787B] group-hover:bg-[#1B787B] group-hover:text-white dark:bg-[#76dcb4]/12 dark:text-[#76dcb4] dark:group-hover:bg-[#76dcb4] dark:group-hover:text-[#07110d]',
+                    hoverBorder: 'hover:border-[#1B787B] dark:hover:border-[#76dcb4]',
+                  },
+                  {
+                    id: 'SOLO' as const,
+                    title: 'Praticien indépendant',
+                    icon: UserRound,
+                    iconWrap:
+                      'bg-[#5B3FD9]/10 text-[#5B3FD9] group-hover:bg-[#5B3FD9] group-hover:text-white dark:bg-[#8E7AF5]/15 dark:text-[#8E7AF5] dark:group-hover:bg-[#8E7AF5] dark:group-hover:text-[#0d0a1f]',
+                    hoverBorder: 'hover:border-[#5B3FD9] dark:hover:border-[#8E7AF5]',
+                  },
+                ].map((opt, idx) => {
+                  const Icon = opt.icon;
+                  return (
+                    <motion.button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSwitchMode(opt.id)}
+                      initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.24, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+                      className={`group flex min-h-[260px] flex-col items-center justify-center gap-6 rounded-2xl border border-border bg-background p-10 text-center transition-all duration-200 hover:-translate-y-1 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[300px] ${opt.hoverBorder}`}
+                    >
+                      <span
+                        className={`flex h-24 w-24 items-center justify-center rounded-3xl transition-colors duration-200 sm:h-28 sm:w-28 ${opt.iconWrap}`}
+                      >
+                        <Icon className="h-12 w-12 sm:h-14 sm:w-14" strokeWidth={1.6} aria-hidden="true" />
+                      </span>
+                      <span className="font-headline text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                        {opt.title}
+                      </span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            ) : (
+            <>
 
             {settingsLoading ? (
               <p role="status" className="px-6 py-8 text-sm text-light-on-surface-variant">Chargement des paramètres d’inscription…</p>
@@ -423,7 +567,7 @@ export const CabinetRegistrationPage: React.FC = () => {
               className="border-b border-border bg-muted/20 px-6 py-4 sm:px-9"
             >
               <ol className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3 lg:flex lg:items-center lg:gap-0">
-                {STEPS.map((s, index) => {
+                {activeSteps.map((s, index) => {
                   const isCurrent = step === s.id;
                   const isComplete = step > s.id;
 
@@ -459,7 +603,7 @@ export const CabinetRegistrationPage: React.FC = () => {
                           {s.label}
                         </span>
                       </button>
-                      {index < STEPS.length - 1 && (
+                      {index < activeSteps.length - 1 && (
                         <span
                           aria-hidden="true"
                           data-step-separator=""
@@ -485,12 +629,54 @@ export const CabinetRegistrationPage: React.FC = () => {
       {step === 1 && (
         <section className={stepSectionClass}>
           <div>
-            <h2 className="font-headline text-headline-md">1. Informations du responsable</h2>
+            <h2 className="font-headline text-headline-md">
+              {isSolo ? '1. Votre identité & photo' : '1. Informations du responsable'}
+            </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Ces informations serviront à vous identifier et à vous contacter pendant l&apos;instruction du dossier.
               Vous créerez votre mot de passe uniquement après approbation.
             </p>
           </div>
+          {isSolo && (
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-muted/20 p-4">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-muted-foreground ring-1 ring-border">
+                {photoPreview ? (
+                  <img src={photoPreview} alt="Aperçu profil" className="h-full w-full object-cover" />
+                ) : (
+                  <UserRound className="h-8 w-8" strokeWidth={1.5} aria-hidden="true" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-sm font-semibold text-foreground">Photo de profil (optionnelle)</p>
+                <p className="text-xs text-muted-foreground">Affichée sur votre fiche praticien. JPG, PNG ou WebP (max 2 Mo).</p>
+                <p className="flex items-start gap-1.5 text-[11px] text-[#1B787B] dark:text-[#76dcb4]">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Une photo rend votre profil plus cohérent et rassurant vis-à-vis des patients.</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handlePhotoSelect} className="sr-only" />
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium hover:border-primary hover:text-primary"
+                  >
+                    <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                    {photoPreview ? 'Changer la photo' : 'Importer une photo'}
+                  </button>
+                  {photoPreview && (
+                    <button
+                      type="button"
+                      onClick={() => setPhotoPreview(null)}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-error hover:bg-muted"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Supprimer
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md">Nom du responsable *</span>
@@ -551,11 +737,55 @@ export const CabinetRegistrationPage: React.FC = () => {
       {step === 2 && (
         <section className={stepSectionClass}>
           <div>
-            <h2 className="font-headline text-headline-md">2. Informations du cabinet</h2>
+            <h2 className="font-headline text-headline-md">
+              {isSolo ? '2. Votre local & localisation' : '2. Informations du cabinet'}
+            </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Renseignez l&apos;établissement tel qu&apos;il apparaît sur vos documents officiels.
+              {isSolo
+                ? 'Un local fixe est requis pour valider votre inscription et apparaître sur la carte MonCabinet.'
+                : "Renseignez l'établissement tel qu'il apparaît sur vos documents officiels."}
             </p>
           </div>
+          {!isSolo && (
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-muted/20 p-4">
+              <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground ring-1 ring-border">
+                {photoPreview ? (
+                  <img src={photoPreview} alt="Aperçu établissement" className="h-full w-full object-cover" />
+                ) : (
+                  <Building2 className="h-7 w-7" strokeWidth={1.5} aria-hidden="true" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-sm font-semibold text-foreground">Photo ou logo de l&apos;établissement (optionnel)</p>
+                <p className="text-xs text-muted-foreground">Affichée sur votre carte de recherche patient. JPG, PNG ou WebP (max 2 Mo).</p>
+                <p className="flex items-start gap-1.5 text-[11px] text-[#1B787B] dark:text-[#76dcb4]">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Une photo rend votre fiche plus cohérente et rassurante vis-à-vis des patients.</span>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handlePhotoSelect} className="sr-only" />
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium hover:border-primary hover:text-primary"
+                  >
+                    <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                    {photoPreview ? 'Changer la photo' : 'Importer une photo'}
+                  </button>
+                  {photoPreview && (
+                    <button
+                      type="button"
+                      onClick={() => setPhotoPreview(null)}
+                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-error hover:bg-muted"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Supprimer
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="flex flex-col gap-1.5 sm:col-span-2">
               <span className="font-label text-label-md">Dénomination officielle *</span>
@@ -897,7 +1127,9 @@ export const CabinetRegistrationPage: React.FC = () => {
         <section className={stepSectionClass}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-headline text-headline-md">4. Pièces justificatives requises</h2>
+              <h2 className="font-headline text-headline-md">
+                {isSolo ? '3. Pièces justificatives requises' : '4. Pièces justificatives requises'}
+              </h2>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Pièces à fournir pour l&apos;instruction de votre demande.
               </p>
@@ -972,7 +1204,7 @@ export const CabinetRegistrationPage: React.FC = () => {
           </div>
 
           <div className="flex justify-between">
-            <button type="button" onClick={() => setStep(3)} className="px-4 py-2.5 rounded-lg border border-light-outline-variant font-label text-label-lg">
+            <button type="button" onClick={() => setStep(isSolo ? 2 : 3)} className="px-4 py-2.5 rounded-lg border border-light-outline-variant font-label text-label-lg">
               Retour
             </button>
             <button type="button"             onClick={() => setStep(5)} className="px-5 py-2.5 rounded-lg bg-light-primary text-white dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg">
@@ -986,7 +1218,9 @@ export const CabinetRegistrationPage: React.FC = () => {
       {step === 5 && (
         <section className={stepSectionClass}>
           <div>
-            <h2 className="font-headline text-headline-md">5. Récapitulatif avant soumission</h2>
+            <h2 className="font-headline text-headline-md">
+              {isSolo ? '4. Récapitulatif avant soumission' : '5. Récapitulatif avant soumission'}
+            </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Vérifiez l&apos;exactitude de vos informations avant de transmettre votre dossier.
             </p>
@@ -1033,6 +1267,7 @@ export const CabinetRegistrationPage: React.FC = () => {
                 </p>
               )}
             </div>
+            {!isSolo && (
             <div className="p-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant md:col-span-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-label text-label-md text-light-primary">Promoteur &amp; Juridique</span>
@@ -1050,6 +1285,7 @@ export const CabinetRegistrationPage: React.FC = () => {
                 {form.numeroOrdre ? ` • Ordre : ${form.numeroOrdre}` : ''}
               </p>
             </div>
+            )}
           </div>
 
           <div className="p-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
@@ -1170,6 +1406,8 @@ export const CabinetRegistrationPage: React.FC = () => {
       )}
               </div>
               </>
+            )}
+            </>
             )}
             </div>
         </section>

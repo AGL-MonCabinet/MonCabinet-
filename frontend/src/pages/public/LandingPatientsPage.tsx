@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
@@ -9,6 +10,7 @@ import {
   Clock,
   FileText,
   MapPin,
+  RotateCcw,
   Search,
   Wallet,
 } from 'lucide-react';
@@ -24,7 +26,34 @@ import { FaqAccordion, type FaqItem } from '../../components/public/FaqAccordion
 import { AccordionGallery } from '../../components/public/AccordionGallery';
 import { PatientJourneyShowcase } from '../../components/public/PatientJourneyShowcase';
 import { SpotlightCard } from '../../components/patient/SpotlightCard';
+import type { PatientSearchFilters } from '../../components/patient/PatientSearchBar';
+import { PatientDoctorCard } from '../../components/patient/PatientDoctorCard';
+import { PatientClinicCard } from '../../components/patient/PatientClinicCard';
+import { Skeleton } from '../../components/ui/DataFeedback';
+import { apiFetch } from '../../lib/api';
+import { formatDateFr, formatTimeShort } from '../../lib/format';
+import {
+  MEDICAL_SPECIALTIES,
+  matchesAvailability,
+  matchesEstablishmentType,
+  matchesLocation,
+  matchesSpecialty,
+  normalizeText,
+} from '../../lib/patientDiscovery';
 import { useAuthStore } from '../../stores/authStore';
+import { usePatientStore } from '../../stores/patientStore';
+import type { PatientAdminDetail, PublicDiscoveryCatalog } from '../../types/api';
+
+type ViewTab = 'tous' | 'medecins' | 'cliniques';
+type SortOption = 'pertinence' | 'disponibilite' | 'tarif-asc';
+
+const EMPTY_FILTERS: PatientSearchFilters = {
+  q: '',
+  localisation: 'all',
+  specialite: 'all',
+  disponibilite: 'all',
+  type: 'all',
+};
 
 const EstablishmentMapExplorer = React.lazy(() =>
   import('../../components/public/EstablishmentMapExplorer').then((module) => ({
@@ -154,12 +183,36 @@ function SmartPhoto({
 }
 
 export const LandingPatientsPage: React.FC = () => {
-  const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
+  const isPatient = Boolean(user?.roles.includes('PATIENT'));
+  const recentSearches = usePatientStore((s) => s.recentSearches);
+  const addRecentSearch = usePatientStore((s) => s.addRecentSearch);
   const reduceMotion = useReducedMotion();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchLocation, setSearchLocation] = useState('');
+  const resultsRef = useRef<HTMLElement>(null);
+
+  const [filters, setFilters] = useState<PatientSearchFilters>(EMPTY_FILTERS);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [activeTab, setActiveTab] = useState<ViewTab>('tous');
+  const [sortBy, setSortBy] = useState<SortOption>('pertinence');
   const [heroIndex, setHeroIndex] = useState(0);
+
+  const { data: catalog, isLoading: catalogLoading } = useQuery({
+    queryKey: ['public-discovery'],
+    queryFn: () => apiFetch<PublicDiscoveryCatalog>('/api/public/discovery'),
+    enabled: hasSearched || isPatient,
+  });
+
+  const { data: patientSpace } = useQuery({
+    queryKey: ['patient-space'],
+    queryFn: () => apiFetch<PatientAdminDetail>('/api/patient/mon-espace'),
+    enabled: isPatient,
+    retry: false,
+  });
+
+  const nextRdv = useMemo(() => {
+    const list = patientSpace?.rendezVous || [];
+    return list.find((r) => r.statut === 'PLANIFIE' || r.statut === 'ARRIVE' || r.statut === 'EN_RETARD');
+  }, [patientSpace]);
 
   useEffect(() => {
     if (reduceMotion) return;
@@ -173,34 +226,89 @@ export const LandingPatientsPage: React.FC = () => {
 
   const activeHero = HERO_PEOPLE[heroIndex];
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (user?.roles.includes('PATIENT')) {
-      const params = new URLSearchParams();
-      if (searchQuery.trim()) params.set('q', searchQuery.trim());
-      if (searchLocation.trim()) params.set('localisation', searchLocation.trim());
-      const qs = params.toString();
-      navigate(qs ? `/patient/recherche?${qs}` : '/patient/recherche');
-      return;
+  const applySearch = (nextFilters: PatientSearchFilters, shouldScroll = true) => {
+    if (nextFilters.q.trim()) {
+      addRecentSearch(nextFilters.q.trim());
     }
-    const target = document.getElementById('etablissements-partenaires');
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      navigate('/#etablissements-partenaires');
+    setFilters(nextFilters);
+    setHasSearched(true);
+    if (shouldScroll) {
+      window.setTimeout(() => {
+        resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
     }
   };
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    applySearch(filters, true);
+  };
+
+  const handleResetSearch = () => {
+    setFilters(EMPTY_FILTERS);
+    setActiveTab('tous');
+    setSortBy('pertinence');
+    setHasSearched(false);
+  };
+
+  const filteredDoctors = useMemo(() => {
+    if (!hasSearched) return [];
+    const doctors = catalog?.praticiens || [];
+    const query = normalizeText(filters.q);
+    const list = doctors.filter((doc) => {
+      const searchable = normalizeText(
+        `${doc.nomComplet} ${doc.specialite} ${doc.bio || ''} ${doc.cabinetNom} ${doc.commune} ${doc.adresse} ${doc.typeEtablissement}`
+      );
+      return (
+        (!query || searchable.includes(query)) &&
+        matchesLocation(doc, filters.localisation) &&
+        matchesSpecialty(doc.specialite, filters.specialite) &&
+        matchesAvailability(doc.prochainsCreneaux, filters.disponibilite) &&
+        matchesEstablishmentType(doc.typeEtablissement, filters.type)
+      );
+    });
+
+    if (sortBy === 'tarif-asc') {
+      return [...list].sort((a, b) => a.tarifConsultationFcfa - b.tarifConsultationFcfa);
+    }
+    if (sortBy === 'disponibilite') {
+      return [...list].sort((a, b) => {
+        const aDate = a.prochainsCreneaux[0]?.dateCreneau || '9999-12-31';
+        const bDate = b.prochainsCreneaux[0]?.dateCreneau || '9999-12-31';
+        return aDate.localeCompare(bDate);
+      });
+    }
+    return list;
+  }, [catalog, filters, hasSearched, sortBy]);
+
+  const filteredClinics = useMemo(() => {
+    if (!hasSearched) return [];
+    const clinics = catalog?.cabinets || [];
+    const query = normalizeText(filters.q);
+    return clinics.filter((cab) => {
+      const searchable = normalizeText(
+        `${cab.nom} ${cab.slogan} ${cab.specialitePrincipale} ${cab.specialites.join(' ')} ${cab.commune} ${cab.adresse} ${cab.typeEtablissement}`
+      );
+      return (
+        (!query || searchable.includes(query)) &&
+        matchesLocation(cab, filters.localisation) &&
+        matchesSpecialty([cab.specialitePrincipale, ...cab.specialites], filters.specialite) &&
+        matchesEstablishmentType(cab.typeEtablissement, filters.type)
+      );
+    });
+  }, [catalog, filters, hasSearched]);
 
   return (
     <div className="bg-white text-[#10264a] dark:bg-dark-surface dark:text-dark-text-primary">
       {/* 1. HERO (Full-bleed teal band with unified search bar) */}
       <section className="relative overflow-hidden rounded-b-[48px] bg-[#1B787B] text-white dark:bg-[#113133]">
-        <ScrollReveal className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-4 pb-16 pt-32 sm:px-6 lg:min-h-[500px] lg:grid-cols-12 lg:px-8 lg:pb-24 lg:pt-32">
+        <ScrollReveal className="relative z-10 mx-auto grid w-full max-w-7xl items-center gap-10 px-4 pb-16 pt-32 sm:px-6 lg:min-h-[500px] lg:grid-cols-12 lg:px-8 lg:pb-24 lg:pt-32">
           <div className="pb-10 lg:col-span-7 lg:pb-16">
             <h1 className="font-display text-3xl font-semibold leading-[1.14] tracking-[-0.02em] sm:text-4xl lg:text-[46px]">
               <span className="text-white/80">Des soins attentifs pour votre </span>
               <span className="text-white">santé</span>
             </h1>
+
             {/* Unified search bar */}
             <form
               onSubmit={handleSearch}
@@ -213,8 +321,8 @@ export const LandingPatientsPage: React.FC = () => {
                 <span className="sr-only">Nom, spécialité ou établissement</span>
                 <input
                   type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  value={filters.q}
+                  onChange={(e) => setFilters((prev) => ({ ...prev, q: e.target.value }))}
                   placeholder="Nom, spécialité, établissement…"
                   className="w-full min-w-0 bg-transparent text-sm text-[#17231F] placeholder:text-[#718078] focus:outline-none"
                 />
@@ -227,8 +335,10 @@ export const LandingPatientsPage: React.FC = () => {
                 <span className="sr-only">Commune ou ville</span>
                 <input
                   type="text"
-                  value={searchLocation}
-                  onChange={(e) => setSearchLocation(e.target.value)}
+                  value={filters.localisation === 'all' ? '' : filters.localisation}
+                  onChange={(e) =>
+                    setFilters((prev) => ({ ...prev, localisation: e.target.value.trim() ? e.target.value : 'all' }))
+                  }
                   placeholder="Où ?"
                   className="w-full min-w-0 bg-transparent text-sm text-[#17231F] placeholder:text-[#718078] focus:outline-none"
                 />
@@ -242,6 +352,33 @@ export const LandingPatientsPage: React.FC = () => {
                 <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
             </form>
+
+            {/* Quick suggestions / recent searches for logged-in patients */}
+            {isPatient && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-white/75">
+                <span>{recentSearches.length > 0 ? 'Récent :' : 'Suggestions :'}</span>
+                {(recentSearches.length > 0
+                  ? recentSearches.slice(0, 4)
+                  : MEDICAL_SPECIALTIES.slice(0, 4).map((sp) => sp.label)
+                ).map((term) => (
+                  <button
+                    key={term}
+                    type="button"
+                    onClick={() =>
+                      applySearch(
+                        recentSearches.length > 0
+                          ? { ...filters, q: term }
+                          : { ...filters, specialite: term },
+                        true
+                      )
+                    }
+                    className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-white transition-colors hover:bg-white/20"
+                  >
+                    {term}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Mobile/tablet doctor cutout */}
@@ -298,6 +435,151 @@ export const LandingPatientsPage: React.FC = () => {
         </div>
       </section>
 
+      {/* NEXT APPOINTMENT CHIP — Centered below hero when patient is logged in */}
+      {isPatient && nextRdv && (
+        <div className="mx-auto flex max-w-7xl justify-center px-4 pt-8 pb-4 sm:px-6">
+          <Link
+            to="/patient/rendez-vous"
+            className="group inline-flex max-w-full items-center gap-3 rounded-2xl border border-black/[0.07] bg-white p-1.5 pr-2 text-left shadow-[0_10px_30px_-14px_rgba(15,23,42,0.16)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1B787B]/35 hover:shadow-[0_16px_38px_-14px_rgba(27,120,123,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B787B] dark:border-white/[0.1] dark:bg-[#141719] dark:shadow-[0_12px_34px_-16px_rgba(0,0,0,0.65)] dark:hover:border-[#76dcb4]/40"
+          >
+            <span className="inline-flex shrink-0 items-center rounded-xl bg-[#1B787B]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#1B787B] dark:bg-[#76dcb4]/15 dark:text-[#76dcb4]">
+              RDV
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+              <span className="font-mono font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+                {formatDateFr(nextRdv.dateRdv)} · {formatTimeShort(nextRdv.heureDebut)}
+              </span>
+              <span className="hidden h-3 w-px bg-zinc-200 dark:bg-zinc-700 sm:inline-block" aria-hidden="true" />
+              <span className="truncate font-medium text-zinc-600 dark:text-zinc-300">
+                {nextRdv.praticienNomComplet}
+              </span>
+            </span>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 transition-all duration-200 group-hover:bg-[#1B787B] group-hover:text-white dark:bg-white/[0.06] dark:text-zinc-300 dark:group-hover:bg-[#76dcb4] dark:group-hover:text-[#07110d]">
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
+          </Link>
+        </div>
+      )}
+
+      {/* LIVE SEARCH RESULTS (displayed directly below hero once searched) */}
+      {hasSearched && (
+        <section ref={resultsRef} id="resultats-recherche" className="scroll-mt-24 bg-white py-12 dark:bg-dark-surface">
+          <div className="mx-auto max-w-6xl space-y-8 px-4 sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-headline text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
+                Résultats de recherche
+              </h2>
+              <button
+                type="button"
+                onClick={handleResetSearch}
+                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:border-[#1B787B] hover:text-[#1B787B] dark:border-zinc-800 dark:bg-[#141719] dark:text-zinc-300 dark:hover:border-[#76dcb4] dark:hover:text-[#76dcb4]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Effacer la recherche
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800">
+              <div role="tablist" aria-label="Filtrer par type de résultat" className="flex items-center gap-5">
+                {[
+                  { id: 'tous' as const, label: `Tout (${filteredDoctors.length + filteredClinics.length})` },
+                  { id: 'medecins' as const, label: `Médecins (${filteredDoctors.length})` },
+                  { id: 'cliniques' as const, label: `Cliniques & Cabinets (${filteredClinics.length})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`border-b-2 pb-3 text-sm transition-colors ${
+                      activeTab === tab.id
+                        ? 'border-[#1B787B] font-semibold text-zinc-950 dark:border-[#76dcb4] dark:text-white'
+                        : 'border-transparent text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 pb-2.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <span>Trier par</span>
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  aria-label="Trier les résultats"
+                  className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-900 focus:border-[#1B787B] focus:outline-none dark:border-zinc-800 dark:bg-[#111113] dark:text-zinc-100 dark:[color-scheme:dark]"
+                >
+                  <option value="pertinence">Pertinence</option>
+                  <option value="disponibilite">Prochaine disponibilité</option>
+                  <option value="tarif-asc">Tarif croissant</option>
+                </select>
+              </div>
+            </div>
+
+            {catalogLoading ? (
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <Skeleton key={i} className="h-64 rounded-2xl" />
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-10">
+                {(activeTab === 'tous' || activeTab === 'medecins') && (
+                  <div className="space-y-4">
+                    <h3 className="font-headline text-xl font-semibold text-zinc-950 dark:text-zinc-50">
+                      Médecins ({filteredDoctors.length})
+                    </h3>
+                    {filteredDoctors.length === 0 ? (
+                      <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-8 text-center dark:border-zinc-800 dark:bg-[#111113]">
+                        <p className="text-sm font-medium">Aucun praticien ne correspond à votre recherche.</p>
+                        <button
+                          type="button"
+                          onClick={handleResetSearch}
+                          className="rounded-lg border border-zinc-200 px-3.5 py-1.5 text-xs font-medium hover:border-zinc-400 dark:border-zinc-800"
+                        >
+                          Réinitialiser
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid auto-rows-fr grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                        {filteredDoctors.map((doctor) => (
+                          <PatientDoctorCard key={doctor.id} doctor={doctor} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {(activeTab === 'tous' || activeTab === 'cliniques') && (
+                  <div className="space-y-4">
+                    <h3 className="font-headline text-xl font-semibold text-zinc-950 dark:text-zinc-50">
+                      Cliniques et cabinets ({filteredClinics.length})
+                    </h3>
+                    {filteredClinics.length === 0 ? (
+                      <div className="rounded-2xl border border-zinc-200 bg-white p-8 text-center dark:border-zinc-800 dark:bg-[#111113]">
+                        <p className="text-sm font-medium">Aucun établissement trouvé</p>
+                        <p className="mt-1 text-xs text-zinc-500">Modifiez le type d’établissement ou la commune.</p>
+                      </div>
+                    ) : (
+                      <div className="grid auto-rows-fr grid-cols-1 gap-5 lg:grid-cols-2">
+                        {filteredClinics.map((clinic) => (
+                          <PatientClinicCard key={clinic.slug} clinic={clinic} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* MARKETING SECTIONS — Hidden when a patient is logged in */}
+      {!isPatient && (
+      <>
       {/* 2. INFOBAR */}
       <section className="relative z-10 mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
         <ScrollReveal className="grid rounded-xl border border-[#e5eae7] bg-white text-[#10264a] shadow-subtle dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface md:grid-cols-3">
@@ -549,6 +831,8 @@ export const LandingPatientsPage: React.FC = () => {
           </SpotlightCard>
         </ScrollReveal>
       </section>
+      </>
+      )}
     </div>
   );
 };

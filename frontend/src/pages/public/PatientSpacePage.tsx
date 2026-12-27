@@ -40,7 +40,7 @@ export const PatientSpacePage: React.FC = () => {
 
   if (user && user.roles.includes('PATIENT')) {
     const next = searchParams.get('next');
-    return <Navigate to={next?.startsWith('/patient') ? next : '/patient'} replace />;
+    return <Navigate to={next?.startsWith('/patient/') ? next : '/'} replace />;
   }
 
   const enterDemoPatientSpace = () => {
@@ -65,7 +65,7 @@ export const PatientSpacePage: React.FC = () => {
     });
     toast.success('Mode patient activé', 'Accès de démonstration ouvert.');
     const next = searchParams.get('next');
-    navigate(next?.startsWith('/patient') ? next : '/patient', { replace: true });
+    navigate(next?.startsWith('/patient/') ? next : '/', { replace: true });
   };
 
   const requestCode = async () => {
@@ -124,7 +124,7 @@ export const PatientSpacePage: React.FC = () => {
       setSession(auth);
       toast.success(isRegistration ? 'Compte patient créé' : 'Espace patient ouvert', `Bonjour ${auth.user.prenom}`);
       const next = searchParams.get('next');
-      navigate(next?.startsWith('/patient') ? next : '/patient', { replace: true });
+      navigate(next?.startsWith('/patient/') ? next : '/', { replace: true });
     } catch (error) {
       setCodeStatus('error');
       toast.error('Connexion impossible', error instanceof ApiClientError ? error.message : 'Code invalide.');
