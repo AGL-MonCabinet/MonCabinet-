@@ -23,6 +23,7 @@ import { CabinetRegistrationPage } from './pages/public/CabinetRegistrationPage'
 import { DossierTrackingPage } from './pages/public/DossierTrackingPage';
 import { CabinetPortalPage } from './pages/public/CabinetPortalPage';
 import { PatientSpacePage } from './pages/public/PatientSpacePage';
+import { UserGuidePage } from './pages/public/UserGuidePage';
 
 // Patient authenticated pages
 import { PatientHomePage } from './pages/patient/PatientHomePage';
@@ -149,6 +150,7 @@ export function App() {
           <Route path="/cabinets-cliniques" element={<LandingClinicsPage />} />
           <Route path="/patients" element={<Navigate to="/" replace />} />
           <Route path="/inscription" element={<RegistrationChoicePage />} />
+          <Route path="/guide-utilisateur" element={<UserGuidePage />} />
           <Route path="/suivi-dossier" element={<DossierTrackingPage />} />
           <Route path="/suivi-dossier/:code" element={<DossierTrackingPage />} />
           <Route path="/reserver" element={<PatientBookingRoute />} />

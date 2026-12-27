@@ -33,12 +33,14 @@ export const PublicLayout: React.FC = () => {
     ? [
         { to: '/cabinets', label: 'Espace cabinet', end: true },
         { to: '/inscription-cabinet', label: 'Inscrire un cabinet' },
+        { to: '/guide-utilisateur', label: 'Guide utilisateur' },
         { to: '/', label: 'Pour les patients' },
       ]
     : [
         { to: '/', label: 'Accueil', end: true },
         { to: '/reserver', label: 'Prendre rendez-vous' },
         { to: '/espace-patient-acces', label: 'Espace patient' },
+        { to: '/guide-utilisateur', label: 'Guide utilisateur' },
         { to: '/cabinets', label: 'Vous êtes praticien ?' },
       ];
 
@@ -165,6 +167,9 @@ export const PublicLayout: React.FC = () => {
                   <Link to="/inscription-cabinet" className="hover:text-light-primary dark:hover:text-dark-primary">
                     Inscrire un cabinet
                   </Link>
+                  <Link to="/guide-utilisateur" className="hover:text-light-primary dark:hover:text-dark-primary">
+                    Guide utilisateur
+                  </Link>
                   <Link to="/" className="hover:text-light-primary dark:hover:text-dark-primary">
                     Pour les patients
                   </Link>
@@ -176,6 +181,9 @@ export const PublicLayout: React.FC = () => {
                   </Link>
                   <Link to="/reserver" className="hover:text-light-primary dark:hover:text-dark-primary">
                     Prendre rendez-vous
+                  </Link>
+                  <Link to="/guide-utilisateur" className="hover:text-light-primary dark:hover:text-dark-primary">
+                    Guide utilisateur
                   </Link>
                   <Link to="/cabinets" className="hover:text-light-primary dark:hover:text-dark-primary">
                     Pour les cabinets

@@ -70,5 +70,8 @@ npm test
 
 ## Documentation
 
+- Documentation fonctionnelle et technique complète : [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)
+- Pitch produit : [docs/PITCH_PRODUIT.md](docs/PITCH_PRODUIT.md)
+- Guide utilisateur (par rôle) : [docs/GUIDE_UTILISATEUR.md](docs/GUIDE_UTILISATEUR.md)
 - Architecture détaillée, modèle de données et sécurité : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Variables d'environnement : [.env.example](.env.example)
