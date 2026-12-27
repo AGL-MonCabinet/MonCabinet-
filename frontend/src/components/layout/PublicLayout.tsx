@@ -195,41 +195,130 @@ export const PublicLayout: React.FC = () => {
       </main>
 
       <footer className="border-t border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low no-print">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:py-12">
-          <div className="flex justify-end border-b border-light-outline-variant pb-8 dark:border-dark-outline-variant">
-            <BrandLogo to={isClinicContext ? '/cabinets' : '/'} />
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:py-14">
+          <div className="grid grid-cols-2 gap-8 border-b border-light-outline-variant pb-10 dark:border-dark-outline-variant md:grid-cols-4 lg:grid-cols-12">
+            {/* Brand */}
+            <div className="col-span-2 space-y-3 md:col-span-4 lg:col-span-4">
+              <BrandLogo to={isClinicContext ? '/cabinets' : '/'} />
+              <p className="max-w-xs text-sm leading-relaxed text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {isClinicContext
+                  ? 'La plateforme de gestion pensée pour les cabinets médicaux, cliniques et laboratoires en Côte d’Ivoire.'
+                  : 'Trouvez un praticien de confiance, consultez ses disponibilités et réservez votre consultation en ligne.'}
+              </p>
+            </div>
+
+            {/* Patients */}
+            <div className="space-y-3 lg:col-span-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant">
+                Patients
+              </p>
+              <ul className="space-y-2.5 text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <li>
+                  <Link to="/" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Accueil
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/reserver" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Prendre rendez-vous
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/espace-patient-acces" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Espace patient
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Professionnels */}
+            <div className="space-y-3 lg:col-span-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant">
+                Cabinets
+              </p>
+              <ul className="space-y-2.5 text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <li>
+                  <Link to="/cabinets" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Espace cabinet
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/inscription-cabinet" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Inscrire un cabinet
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/connexion" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Connexion cabinet
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Aide & Support */}
+            <div className="space-y-3 lg:col-span-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant">
+                Aide &amp; Support
+              </p>
+              <ul className="space-y-2.5 text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <li>
+                  <Link to="/aide" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Centre d&apos;aide &amp; FAQ
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/service-client" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Service client
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/suivi-dossier" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Suivre un dossier
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Légal */}
+            <div className="space-y-3 lg:col-span-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant">
+                Légal
+              </p>
+              <ul className="space-y-2.5 text-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <li>
+                  <Link to="/mentions-legales" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Mentions légales
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/confidentialite" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Confidentialité
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/cgu" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    CGU
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/cookies" className="hover:text-light-primary dark:hover:text-dark-primary transition-colors">
+                    Cookies
+                  </Link>
+                </li>
+              </ul>
+            </div>
           </div>
+
           <div className="flex flex-col justify-between gap-4 pt-6 sm:flex-row sm:items-center">
             <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               © 2026 MonCabinet • Abidjan, Côte d&apos;Ivoire • Conformité Loi n° 2013-450
             </span>
-            <div className="flex flex-wrap items-center gap-6 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {isClinicContext ? (
-                <>
-                  <Link to="/connexion" className="hover:text-light-primary dark:hover:text-dark-primary">
-                    Connexion cabinet
-                  </Link>
-                  <Link to="/inscription-cabinet" className="hover:text-light-primary dark:hover:text-dark-primary">
-                    Inscrire un cabinet
-                  </Link>
-                  <Link to="/" className="hover:text-light-primary dark:hover:text-dark-primary">
-                    Pour les patients
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <Link to="/espace-patient-acces" className="hover:text-light-primary dark:hover:text-dark-primary">
-                    Espace patient
-                  </Link>
-                  <Link to="/reserver" className="hover:text-light-primary dark:hover:text-dark-primary">
-                    Prendre rendez-vous
-                  </Link>
-                  <Link to="/cabinets" className="hover:text-light-primary dark:hover:text-dark-primary">
-                    Pour les cabinets
-                  </Link>
-                </>
-              )}
-            </div>
+            <a
+              href="mailto:support@moncabinet.ci"
+              className="font-label text-label-md text-light-on-surface-variant hover:text-light-primary dark:text-dark-on-surface-variant dark:hover:text-dark-primary transition-colors"
+            >
+              support@moncabinet.ci
+            </a>
           </div>
         </div>
       </footer>

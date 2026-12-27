@@ -22,6 +22,7 @@ import { RegistrationChoicePage } from './pages/public/RegistrationChoicePage';
 import { CabinetRegistrationPage } from './pages/public/CabinetRegistrationPage';
 import { DossierTrackingPage } from './pages/public/DossierTrackingPage';
 import { CabinetPortalPage } from './pages/public/CabinetPortalPage';
+import { PublicInfoPage } from './pages/public/PublicInfoPage';
 import { PatientSpacePage } from './pages/public/PatientSpacePage';
 
 // Patient authenticated pages
@@ -155,6 +156,12 @@ export function App() {
           <Route path="/reserver" element={<PatientBookingRoute />} />
           <Route path="/prendre-rdv" element={<PatientBookingRoute />} />
           <Route path="/c/:slug" element={<CabinetPortalPage />} />
+          <Route path="/aide" element={<PublicInfoPage page="aide" />} />
+          <Route path="/service-client" element={<PublicInfoPage page="service-client" />} />
+          <Route path="/mentions-legales" element={<PublicInfoPage page="mentions-legales" />} />
+          <Route path="/confidentialite" element={<PublicInfoPage page="confidentialite" />} />
+          <Route path="/cgu" element={<PublicInfoPage page="cgu" />} />
+          <Route path="/cookies" element={<PublicInfoPage page="cookies" />} />
         </Route>
         <Route path="/connexion" element={<LoginPage />} />
         <Route path="/inscription-cabinet" element={<CabinetRegistrationPage />} />
