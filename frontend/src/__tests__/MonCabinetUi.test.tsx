@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import manifestRaw from '../../public/manifest.webmanifest?raw';
@@ -8,6 +8,7 @@ import App from '../App';
 import { apiFetch } from '../lib/api';
 import type { CabinetSummary, Patient } from '../types/api';
 import { useAuthStore, DEMO_PATIENT_ACCESS_TOKEN } from '../stores/authStore';
+import { useAvatarStore } from '../stores/avatarStore';
 import { useThemeStore } from '../stores/themeStore';
 import { useNetworkStore } from '../stores/networkStore';
 
@@ -451,6 +452,44 @@ describe('MonCabinet Frontend Permissions, Theme & PWA', () => {
         supportEmail: 'contact@moncabinet.ci',
       }),
     });
+  });
+
+  it('affiche une photo patient carrée ou des initiales sans avatar photo par défaut', async () => {
+    useAvatarStore.setState({ preferences: {}, photos: {} });
+    useAuthStore.getState().setSession({
+      accessToken: DEMO_PATIENT_ACCESS_TOKEN,
+      refreshToken: DEMO_PATIENT_ACCESS_TOKEN,
+      expiresInMs: 900000,
+      user: {
+        id: 50,
+        cabinetId: 1,
+        cabinetSlug: 'horizon-abidjan',
+        cabinetNom: 'Cabinet Médical Horizon',
+        nom: 'Koné',
+        prenom: 'Awa',
+        nomComplet: 'Awa Koné',
+        email: 'awa@patient.ci',
+        telephone: '+225 07 11 22 33 44',
+        roles: ['PATIENT'],
+        praticienId: null,
+        patientId: 10,
+      },
+    });
+
+    renderAt('/patient/profil');
+
+    const placeholder = await screen.findByRole('img', { name: 'Aucune photo de Awa Koné' });
+    expect(placeholder).toHaveTextContent('AK');
+    expect(placeholder.closest('.rb-spotlight-card')).toHaveClass('h-full', 'w-full');
+    expect(placeholder.closest('.h-28')).toHaveClass('w-28', 'sm:h-32', 'sm:w-32');
+    expect(screen.queryByRole('img', { name: 'Photo de Awa Koné' })).not.toBeInTheDocument();
+
+    act(() => useAvatarStore.getState().setPhoto(50, 'data:image/png;base64,photo'));
+    const photo = await screen.findByRole('img', { name: 'Photo de Awa Koné' });
+    expect(photo).toHaveAttribute('src', 'data:image/png;base64,photo');
+    expect(photo).toHaveClass('rounded-lg');
+    expect(photo).not.toHaveClass('rounded-full');
+    act(() => useAvatarStore.getState().removePhoto(50));
   });
 
   it('affiche l’accueil patient orienté recherche/découverte, le menu avatar complet et bloque l’accès au cabinet', async () => {

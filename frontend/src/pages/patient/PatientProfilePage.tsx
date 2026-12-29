@@ -5,7 +5,8 @@ import { apiFetch, ApiClientError } from '../../lib/api';
 import { useAuthStore } from '../../stores/authStore';
 import { normalizeAvatarKey, useAvatarStore } from '../../stores/avatarStore';
 import { Patient, PatientAdminDetail, Sexe, UpdateMyPatientProfileRequest } from '../../types/api';
-import { Avatar, Skeleton } from '../../components/ui/DataFeedback';
+import { Skeleton } from '../../components/ui/DataFeedback';
+import { SpotlightCard } from '../../components/patient/SpotlightCard';
 import { toast } from '../../stores/toastStore';
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
@@ -78,7 +79,14 @@ export const PatientProfilePage: React.FC = () => {
 
   const avatarUserId = user?.id ?? detail.patient.id;
   const avatarKey = normalizeAvatarKey(avatarUserId);
-  const hasPhoto = Boolean(allPhotos?.[avatarKey]);
+  const profilePhoto = allPhotos?.[avatarKey];
+  const initials = detail.patient.nomComplet
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+  const hasPhoto = Boolean(profilePhoto);
 
   const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -111,16 +119,29 @@ export const PatientProfilePage: React.FC = () => {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <section className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="relative">
-            <Avatar id={avatarUserId} name={detail.patient.nomComplet} size="xl" color="#18181B" />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Importer une photo de profil"
-              className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-white bg-[#1B787B] text-white shadow-sm transition-colors hover:bg-[#166366] dark:border-[#111113] dark:bg-[#76dcb4] dark:text-[#07110d]"
+          <div className="h-28 w-28 shrink-0 sm:h-32 sm:w-32">
+            <SpotlightCard
+              className="h-full w-full p-1.5"
+              spotlightColor="#1B787B"
             >
-              <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+              {profilePhoto ? (
+                <img
+                  src={profilePhoto}
+                  alt={`Photo de ${detail.patient.nomComplet}`}
+                  className="h-full w-full rounded-lg object-cover"
+                />
+              ) : (
+                <div
+                  role="img"
+                  aria-label={`Aucune photo de ${detail.patient.nomComplet}`}
+                  className="flex h-full w-full items-center justify-center rounded-lg bg-zinc-100 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400"
+                >
+                  <span className="font-display text-3xl font-semibold tracking-wide text-[#1B787B] dark:text-[#76dcb4]">
+                    {initials}
+                  </span>
+                </div>
+              )}
+            </SpotlightCard>
           </div>
           <div>
             <h1 className="font-headline text-xl font-semibold">{detail.patient.nomComplet}</h1>
@@ -138,7 +159,7 @@ export const PatientProfilePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition-colors hover:border-[#1B787B] hover:text-[#1B787B] dark:border-zinc-800 dark:bg-[#17191c] dark:text-zinc-200 dark:hover:border-[#76dcb4] dark:hover:text-[#76dcb4]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition-colors hover:border-[#1B787B] hover:text-[#1B787B] dark:border-zinc-800 dark:bg-[#17191c] dark:text-zinc-200 dark:hover:border-[#76dcb4] dark:hover:text-[#76dcb4]"
               >
                 <Camera className="h-3.5 w-3.5" aria-hidden="true" />
                 {hasPhoto ? 'Changer la photo' : 'Importer une photo'}
