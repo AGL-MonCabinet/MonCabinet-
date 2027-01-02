@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState } from 'react';
-import { FileImage, FileText, FolderOpen, Plus, UploadCloud } from 'lucide-react';
-import { apiFetch } from '../../lib/api';
+import { Download, FileImage, FileText, FolderOpen, Plus, UploadCloud } from 'lucide-react';
+import { apiFetch, ApiClientError, downloadFile } from '../../lib/api';
 import { formatDateFr, todayIso } from '../../lib/format';
 import type { CategorieDocumentMedical, DocumentMedical, Patient } from '../../types/api';
 import { Badge } from '../../components/ui/Badge';
@@ -23,8 +23,7 @@ export function MedicalDocumentsPage() {
     patientId: '',
     titre: '',
     categorie: 'BIOLOGIE' as CategorieDocumentMedical,
-    nomFichier: 'bilan-biologique.pdf',
-    tailleLabel: '420 Ko',
+    fichier: null as File | null,
     resume: '',
     dateDocument: todayIso(),
   });
@@ -60,27 +59,38 @@ export function MedicalDocumentsPage() {
       toast.error('Champs requis', 'Indiquez un patient et le titre du document.');
       return;
     }
+    if (!form.fichier) {
+      toast.error('Fichier requis', 'Joignez le fichier du document (PDF, PNG, JPEG ou WEBP, 10 Mo max).');
+      return;
+    }
     setSaving(true);
     try {
-      await apiFetch('/api/medical/documents', {
-        method: 'POST',
-        body: JSON.stringify({
-          patientId: Number(form.patientId),
-          titre: form.titre,
-          categorie: form.categorie,
-          nomFichier: form.nomFichier,
-          tailleLabel: form.tailleLabel,
-          resume: form.resume || null,
-          dateDocument: form.dateDocument,
-        }),
-      });
+      const body = new FormData();
+      body.append('request', new Blob([JSON.stringify({
+        patientId: Number(form.patientId),
+        titre: form.titre.trim(),
+        categorie: form.categorie,
+        resume: form.resume || null,
+        dateDocument: form.dateDocument,
+      })], { type: 'application/json' }));
+      body.append('fichier', form.fichier);
+      await apiFetch('/api/medical/documents/upload', { method: 'POST', body });
       toast.success('Document ajouté', `${form.titre} a été archivé au dossier du patient.`);
       setModalOpen(false);
+      setForm((f) => ({ ...f, titre: '', fichier: null, resume: '' }));
       await load();
     } catch (err) {
-      toast.error('Enregistrement échoué', (err as Error).message);
+      toast.error('Enregistrement échoué', err instanceof ApiClientError ? err.message : (err as Error).message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDownload = async (doc: DocumentMedical) => {
+    try {
+      await downloadFile(`/api/medical/documents/${doc.id}/download`, doc.nomFichier);
+    } catch (err) {
+      toast.error('Téléchargement impossible', err instanceof ApiClientError ? err.message : (err as Error).message);
     }
   };
 
@@ -157,9 +167,21 @@ export function MedicalDocumentsPage() {
                   </p>
                 )}
               </div>
-              <div className="mt-4 flex items-center justify-between border-t border-light-border pt-3 text-[11px] text-light-text-muted dark:border-dark-border">
-                <span className="truncate font-mono">{doc.nomFichier}</span>
-                <span>{doc.tailleLabel}</span>
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-light-border pt-3 text-[11px] text-light-text-muted dark:border-dark-border">
+                <span className="truncate font-mono">
+                  {doc.nomFichier}{doc.tailleLabel ? ` · ${doc.tailleLabel}` : ''}
+                </span>
+                {doc.fichierDisponible && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDownload(doc)}
+                    aria-label={`Télécharger ${doc.titre}`}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-semibold text-light-primary hover:bg-light-surface-2 dark:text-dark-primary dark:hover:bg-dark-surface-2"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Télécharger
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -199,18 +221,19 @@ export function MedicalDocumentsPage() {
               onChange={(e) => setForm({ ...form, dateDocument: e.target.value })}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Nom du fichier"
-              value={form.nomFichier}
-              onChange={(e) => setForm({ ...form, nomFichier: e.target.value })}
+          <label className="flex flex-col gap-1.5 text-xs font-semibold text-light-text-secondary dark:text-dark-text-secondary">
+            Fichier du document *
+            <input
+              type="file"
+              required
+              accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+              onChange={(e) => setForm({ ...form, fichier: e.target.files?.[0] || null })}
+              className="rounded-xl border border-light-border bg-light-surface px-3 py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-light-primary file:px-3 file:py-1.5 file:text-white dark:border-dark-border dark:bg-dark-surface"
             />
-            <Input
-              label="Taille estimée"
-              value={form.tailleLabel}
-              onChange={(e) => setForm({ ...form, tailleLabel: e.target.value })}
-            />
-          </div>
+            <span className="font-normal text-light-text-muted">
+              {form.fichier ? `${form.fichier.name} · ${(form.fichier.size / 1024).toFixed(0)} Ko` : 'PDF, PNG, JPEG ou WEBP · 10 Mo maximum'}
+            </span>
+          </label>
           <Textarea
             label="Résumé / Interprétation clinique"
             rows={2}

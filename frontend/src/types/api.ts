@@ -371,6 +371,7 @@ export interface DocumentMedical {
   tailleLabel: string;
   resume: string | null;
   dateDocument: string;
+  fichierDisponible: boolean;
 }
 
 export interface DossierMedicalDetail {
@@ -550,6 +551,7 @@ export interface CabinetDocumentDto {
   tailleLabel: string | null;
   statut: StatutDocumentDossier;
   commentaire: string | null;
+  fichierDisponible: boolean;
 }
 
 export interface CabinetDossierHistoryDto {
@@ -592,6 +594,7 @@ export interface CabinetDossierDetail {
   dateDecision: string | null;
   documents: CabinetDocumentDto[];
   history: CabinetDossierHistoryDto[];
+  jetonSuivi?: string | null;
 }
 
 export interface OnboardingChecklist {

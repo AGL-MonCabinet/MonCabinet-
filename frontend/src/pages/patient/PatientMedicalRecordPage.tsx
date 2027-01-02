@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
-import { apiFetch, downloadPdf } from '../../lib/api';
+import { apiFetch, ApiClientError, downloadFile, downloadPdf } from '../../lib/api';
 import { formatDateFr, formatDateTimeFr } from '../../lib/format';
 import { DossierMedicalDetail } from '../../types/api';
 import { EmptyState, Skeleton } from '../../components/ui/DataFeedback';
+import { toast } from '../../stores/toastStore';
 
 export const PatientMedicalRecordPage: React.FC = () => {
   const [tab, setTab] = useState<'synthese' | 'ordonnances' | 'documents' | 'acces'>('synthese');
@@ -141,9 +142,22 @@ export const PatientMedicalRecordPage: React.FC = () => {
                     </p>
                     {doc.resume && <p className="text-xs text-zinc-700 dark:text-zinc-300">{doc.resume}</p>}
                   </div>
-                  <span className="rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-xs font-medium">
-                    {doc.categorie}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1 text-xs font-medium">
+                      {doc.categorie}
+                    </span>
+                    {doc.fichierDisponible && (
+                      <button
+                        type="button"
+                        onClick={() => void downloadFile(`/api/patient/documents/${doc.id}/download`, doc.nomFichier)
+                          .catch((err) => toast.error('Téléchargement impossible', err instanceof ApiClientError ? err.message : 'Erreur.'))}
+                        className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Télécharger
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

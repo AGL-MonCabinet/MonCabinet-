@@ -62,7 +62,8 @@ public final class OnboardingDtos {
             String nomFichier,
             String tailleLabel,
             StatutDocumentDossier statut,
-            String commentaire
+            String commentaire,
+            boolean fichierDisponible
     ) {}
 
     public record CabinetDossierHistoryDto(
@@ -104,7 +105,8 @@ public final class OnboardingDtos {
             Instant dateSoumission,
             Instant dateDecision,
             List<CabinetDocumentDto> documents,
-            List<CabinetDossierHistoryDto> history
+            List<CabinetDossierHistoryDto> history,
+            String jetonSuivi
     ) {}
 
     public record ReplaceDocumentRequest(

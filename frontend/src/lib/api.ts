@@ -1,4 +1,4 @@
-import { DEMO_PATIENT_ACCESS_TOKEN, useAuthStore } from '../stores/authStore';
+import { DEMO_MODE_ENABLED, DEMO_PATIENT_ACCESS_TOKEN, useAuthStore } from '../stores/authStore';
 import { useNetworkStore } from '../stores/networkStore';
 import {
   AuthResponse,
@@ -29,13 +29,13 @@ const demoState: {
     nom: 'Koné',
     prenom: 'Awa',
     nomComplet: 'Awa Koné',
-    telephone: '+225 07 11 22 33 44',
-    email: 'awa@patient.ci',
-    dateNaissance: '1992-05-18',
+    telephone: '+225 07 48 12 34 56',
+    email: 'awa.kone@exemple.ci',
+    dateNaissance: '1992-04-14',
     sexe: 'F',
-    adresse: 'Riviera 2, Cocody, Abidjan',
-    assuranceNom: 'NSIA Santé',
-    assuranceNumero: 'NSIA-225-001847',
+    adresse: 'Cocody Angré, Abidjan',
+    assuranceNom: 'MUGEF-CI',
+    assuranceNumero: 'MG-88412',
     rappelSmsActif: true,
     consentementDonnees: true,
     statut: 'ACTIF',
@@ -175,6 +175,7 @@ function getDemoDocuments(): DocumentMedical[] {
       tailleLabel: '840 Ko',
       resume: 'Rythme sinusal régulier, bilan lipidique dans les valeurs cibles.',
       dateDocument: addDaysIso(todayIso(), -45),
+      fichierDisponible: false,
     },
     {
       id: 402,
@@ -188,6 +189,7 @@ function getDemoDocuments(): DocumentMedical[] {
       tailleLabel: '420 Ko',
       resume: 'Aptitude physique confirmée lors de la visite de suivi.',
       dateDocument: addDaysIso(todayIso(), -12),
+      fichierDisponible: false,
     },
   ];
 }
@@ -531,7 +533,7 @@ export async function apiFetch<T>(
   retryOn401 = true
 ): Promise<T> {
   const { accessToken } = useAuthStore.getState();
-  if (accessToken === DEMO_PATIENT_ACCESS_TOKEN) {
+  if (DEMO_MODE_ENABLED && accessToken === DEMO_PATIENT_ACCESS_TOKEN) {
     const method = (options.method || 'GET').toUpperCase();
     const isDemoMutation = path === '/api/patient/rappel-sms'
       || path === '/api/patient/profil'
@@ -595,7 +597,7 @@ export async function apiFetch<T>(
 }
 
 export async function downloadPdf(path: string, filename: string): Promise<void> {
-  if (useAuthStore.getState().accessToken === DEMO_PATIENT_ACCESS_TOKEN) {
+  if (DEMO_MODE_ENABLED && useAuthStore.getState().accessToken === DEMO_PATIENT_ACCESS_TOKEN) {
     const blob = new Blob([
       'Ordonnance de demonstration\n\nPatient : Awa Koné\nMedicament : Paracetamol 1000 mg\nPosologie : 1 comprimé après les repas',
     ], { type: 'application/pdf' });
@@ -609,18 +611,48 @@ export async function downloadPdf(path: string, filename: string): Promise<void>
     URL.revokeObjectURL(url);
     return;
   }
+  await downloadFile(path, filename);
+}
+
+export async function downloadFile(
+  path: string,
+  filename: string,
+  extraHeaders: Record<string, string> = {}
+): Promise<void> {
   const { accessToken } = useAuthStore.getState();
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-  });
+  const headers = new Headers(extraHeaders);
+  if (accessToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${accessToken}`);
+  }
+  let res = await fetch(`${API_BASE}${path}`, { headers });
+  if (res.status === 401 && !path.startsWith('/api/auth/')) {
+    const newToken = await tryRefreshToken();
+    if (newToken) {
+      headers.set('Authorization', `Bearer ${newToken}`);
+      res = await fetch(`${API_BASE}${path}`, { headers });
+    }
+  }
   if (!res.ok) {
-    throw new ApiClientError(res.status, 'PDF_ERROR', 'Impossible de télécharger le document PDF.');
+    let code = `HTTP_${res.status}`;
+    let message = 'Impossible de télécharger le fichier demandé.';
+    try {
+      const body = await res.json();
+      code = body.code || code;
+      message = body.message || message;
+    } catch {
+      // non-json error body
+    }
+    throw new ApiClientError(res.status, code, message);
   }
   const blob = await res.blob();
+  const disposition = res.headers.get('Content-Disposition');
+  const utf8Name = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const asciiName = disposition?.match(/filename="([^"]+)"/i)?.[1];
+  const resolvedName = utf8Name ? decodeURIComponent(utf8Name) : asciiName || filename;
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename;
+  a.download = resolvedName;
   document.body.appendChild(a);
   a.click();
   a.remove();

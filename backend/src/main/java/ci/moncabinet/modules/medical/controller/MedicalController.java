@@ -1,4 +1,5 @@
 package ci.moncabinet.modules.medical.controller;
+import ci.moncabinet.core.storage.FileDownloadResponse;
 import ci.moncabinet.modules.medical.dto.MedicalDtos;
 
 import ci.moncabinet.modules.medical.domain.CategorieDocumentMedical;
@@ -13,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -105,6 +107,27 @@ public class MedicalController {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(dossierMedicalService.createDocument(user, request));
+    }
+
+    @PostMapping(value = "/documents/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DocumentMedicalDto> uploadDocument(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @Valid @RequestPart("request") UploadDocumentMedicalRequest request,
+            @RequestParam("fichier") MultipartFile fichier
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(dossierMedicalService.createDocumentWithFile(user, request, fichier));
+    }
+
+    @GetMapping("/documents/{id}/download")
+    public ResponseEntity<byte[]> downloadDocument(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id
+    ) {
+        return FileDownloadResponse.of(
+                dossierMedicalService.downloadDocumentForPractitioner(user, id),
+                "document-medical-" + id
+        );
     }
 
     @GetMapping("/ordonnances/{id}/pdf")

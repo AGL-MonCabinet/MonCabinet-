@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Building2, CheckCircle2, FileText, History, ShieldAlert } from 'lucide-react';
-import { apiFetch } from '../../lib/api';
+import { ArrowLeft, Building2, CheckCircle2, Download, FileText, History, ShieldAlert, Upload } from 'lucide-react';
+import { apiFetch, ApiClientError, downloadFile } from '../../lib/api';
 import { formatDateTimeFr } from '../../lib/format';
 import type { CabinetDossierDetail, StatutDossierCabinet } from '../../types/api';
 import { Badge, DossierStatusBadge } from '../../components/ui/Badge';
@@ -20,6 +20,9 @@ export function SuperAdminEstablishmentDetailPage() {
   const [statut, setStatut] = useState<StatutDossierCabinet>('APPROUVE');
   const [motif, setMotif] = useState('');
   const [saving, setSaving] = useState(false);
+  const [docBusyId, setDocBusyId] = useState<number | null>(null);
+  const [replacementDocId, setReplacementDocId] = useState<number | null>(null);
+  const [replacementReason, setReplacementReason] = useState('');
 
   const load = async () => {
     if (!id) return;
@@ -59,6 +62,55 @@ export function SuperAdminEstablishmentDetailPage() {
       toast.error('Décision impossible', (err as Error).message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDocumentDecision = async (documentId: number, decision: 'VALIDE' | 'A_REMPLACER', commentaire?: string) => {
+    if (!dossier) return;
+    setDocBusyId(documentId);
+    try {
+      const updated = await apiFetch<CabinetDossierDetail>(
+        `/api/super-admin/documents/${documentId}/decision`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ statut: decision, commentaire: commentaire ?? null }),
+        }
+      );
+      setDossier(updated);
+      setReplacementDocId(null);
+      setReplacementReason('');
+      toast.success('Décision pièce enregistrée', decision === 'VALIDE' ? 'Pièce validée.' : 'Remplacement demandé.');
+    } catch (err) {
+      toast.error('Décision impossible', err instanceof ApiClientError ? err.message : (err as Error).message);
+    } finally {
+      setDocBusyId(null);
+    }
+  };
+
+  const handleDocumentReplace = async (documentId: number, file: File) => {
+    if (!dossier) return;
+    setDocBusyId(documentId);
+    try {
+      const body = new FormData();
+      body.append('fichier', file);
+      const updated = await apiFetch<CabinetDossierDetail>(
+        `/api/super-admin/documents/${documentId}/replace`,
+        { method: 'POST', body }
+      );
+      setDossier(updated);
+      toast.success('Pièce remplacée', `${file.name} a été transmis au cabinet.`);
+    } catch (err) {
+      toast.error('Remplacement impossible', err instanceof ApiClientError ? err.message : (err as Error).message);
+    } finally {
+      setDocBusyId(null);
+    }
+  };
+
+  const handleDocumentDownload = async (documentId: number, filename: string) => {
+    try {
+      await downloadFile(`/api/super-admin/documents/${documentId}/download`, filename);
+    } catch (err) {
+      toast.error('Téléchargement impossible', err instanceof ApiClientError ? err.message : (err as Error).message);
     }
   };
 
@@ -155,24 +207,100 @@ export function SuperAdminEstablishmentDetailPage() {
                   key={doc.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-light-border p-3.5 text-xs dark:border-dark-border"
                 >
-                  <div>
+                  <div className="min-w-[220px] flex-1">
                     <p className="font-bold">{doc.libelle}</p>
                     <p className="font-mono text-light-text-muted">
                       {doc.nomFichier ?? 'Aucun fichier'} {doc.tailleLabel ? `(${doc.tailleLabel})` : ''}
                     </p>
                     {doc.commentaire && <p className="mt-1 text-amber-600">{doc.commentaire}</p>}
                   </div>
-                  <Badge
-                    tone={
-                      doc.statut === 'VALIDE'
-                        ? 'success'
-                        : doc.statut === 'A_REMPLACER'
-                          ? 'danger'
-                          : 'info'
-                    }
-                  >
-                    {doc.statut}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      tone={
+                        doc.statut === 'VALIDE'
+                          ? 'success'
+                          : doc.statut === 'A_REMPLACER'
+                            ? 'danger'
+                            : 'info'
+                      }
+                    >
+                      {doc.statut}
+                    </Badge>
+                    {doc.fichierDisponible && (
+                      <button
+                        type="button"
+                        disabled={docBusyId === doc.id}
+                        onClick={() => void handleDocumentDownload(doc.id, doc.nomFichier || `${doc.codeType}.pdf`)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-light-border px-2.5 py-1.5 font-semibold hover:bg-light-surface-2 dark:border-dark-border disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Voir
+                      </button>
+                    )}
+                    {doc.statut !== 'VALIDE' && (
+                      <button
+                        type="button"
+                        disabled={docBusyId === doc.id || !doc.fichierDisponible}
+                        onClick={() => void handleDocumentDecision(doc.id, 'VALIDE')}
+                        className="rounded-lg bg-emerald-600 px-2.5 py-1.5 font-semibold text-white disabled:opacity-50"
+                      >
+                        Valider
+                      </button>
+                    )}
+                    {doc.statut !== 'A_REMPLACER' && (
+                      <button
+                        type="button"
+                        disabled={docBusyId === doc.id}
+                        onClick={() => {
+                          setReplacementDocId(replacementDocId === doc.id ? null : doc.id);
+                          setReplacementReason('');
+                        }}
+                        className="rounded-lg border border-amber-500 px-2.5 py-1.5 font-semibold text-amber-700 dark:text-amber-400 disabled:opacity-50"
+                      >
+                        Demander remplacement
+                      </button>
+                    )}
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-light-border px-2.5 py-1.5 font-semibold dark:border-dark-border">
+                      <Upload className="h-3.5 w-3.5" />
+                      {docBusyId === doc.id ? 'Envoi...' : 'Remplacer le fichier'}
+                      <input
+                        type="file"
+                        accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+                        className="sr-only"
+                        disabled={docBusyId === doc.id}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (file) void handleDocumentReplace(doc.id, file);
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {replacementDocId === doc.id && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (replacementReason.trim()) void handleDocumentDecision(doc.id, 'A_REMPLACER', replacementReason);
+                      }}
+                      className="w-full flex flex-wrap items-center gap-2 border-t border-light-border pt-2.5 dark:border-dark-border"
+                    >
+                      <input
+                        type="text"
+                        required
+                        value={replacementReason}
+                        onChange={(e) => setReplacementReason(e.target.value)}
+                        placeholder="Motif du remplacement demandé"
+                        className="flex-1 min-w-[180px] rounded-lg border border-light-border bg-light-surface px-3 py-1.5 dark:border-dark-border dark:bg-dark-surface"
+                      />
+                      <button
+                        type="submit"
+                        disabled={docBusyId === doc.id}
+                        className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+                      >
+                        Envoyer la demande
+                      </button>
+                    </form>
+                  )}
                 </div>
               ))}
             </div>

@@ -1,7 +1,11 @@
 package ci.moncabinet.modules.tenant.service;
 
 import ci.moncabinet.core.common.BusinessException;
+import ci.moncabinet.core.common.ForbiddenException;
 import ci.moncabinet.core.common.ResourceNotFoundException;
+import ci.moncabinet.core.storage.DocumentStorage;
+import ci.moncabinet.core.storage.DocumentUploadValidator;
+import ci.moncabinet.core.storage.DownloadableFile;
 import ci.moncabinet.modules.agenda.domain.MotifConsultation;
 import ci.moncabinet.modules.agenda.repository.MotifConsultationRepository;
 import ci.moncabinet.modules.auth.domain.Role;
@@ -16,13 +20,21 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -41,6 +53,9 @@ public class OnboardingService {
     private final MotifConsultationRepository motifRepository;
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
+    private final DocumentStorage documentStorage;
+    private final DocumentUploadValidator uploadValidator;
+    private final SecureRandom secureRandom = new SecureRandom();
 
     public OnboardingService(
             CabinetRepository cabinetRepository,
@@ -51,7 +66,9 @@ public class OnboardingService {
             CabinetDossierHistoryRepository historyRepository,
             MotifConsultationRepository motifRepository,
             PasswordEncoder passwordEncoder,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            DocumentStorage documentStorage,
+            DocumentUploadValidator uploadValidator
     ) {
         this.cabinetRepository = cabinetRepository;
         this.abonnementRepository = abonnementRepository;
@@ -62,19 +79,56 @@ public class OnboardingService {
         this.motifRepository = motifRepository;
         this.passwordEncoder = passwordEncoder;
         this.objectMapper = objectMapper;
+        this.documentStorage = documentStorage;
+        this.uploadValidator = uploadValidator;
     }
 
     @Transactional
     public CabinetDossierDetailDto registerCabinet(CabinetRegistrationRequest req) {
+        return registerCabinetInternal(req, Map.of(), false);
+    }
+
+    @Transactional
+    public CabinetDossierDetailDto registerCabinetWithDocuments(
+            CabinetRegistrationRequest req,
+            Map<String, MultipartFile> files
+    ) {
+        return registerCabinetInternal(req, files, true);
+    }
+
+    private CabinetDossierDetailDto registerCabinetInternal(
+            CabinetRegistrationRequest req,
+            Map<String, MultipartFile> files,
+            boolean withUploads
+    ) {
         if (req.documents() != null && !req.documents().isEmpty()) {
             throw new BusinessException(
                     "DOCUMENT_UPLOAD_UNAVAILABLE",
-                    "Le dépôt sécurisé des documents n'est pas disponible pour le moment."
+                    "Les fichiers doivent être transmis en pièces jointes du formulaire."
             );
         }
         if (!utilisateurRepository.findAllByEmailIgnoreCase(req.responsableEmail().trim()).isEmpty()) {
             throw new BusinessException("EMAIL_EXISTS", "Un compte utilisateur avec cette adresse e-mail existe déjà.");
         }
+
+        List<DocumentUploadItem> docs = defaultDocsForType(req.typePromoteur());
+        Map<String, DocumentUploadValidator.ValidatedUpload> validatedUploads = new HashMap<>();
+        if (withUploads) {
+            Set<String> allowedCodes = docs.stream().map(DocumentUploadItem::codeType).collect(java.util.stream.Collectors.toSet());
+            for (String key : files.keySet()) {
+                if (!allowedCodes.contains(key)) {
+                    throw new BusinessException("UNKNOWN_DOCUMENT_TYPE", "Pièce justificative inconnue : " + key);
+                }
+            }
+            for (DocumentUploadItem item : docs) {
+                MultipartFile file = files.get(item.codeType());
+                if (file == null || file.isEmpty()) {
+                    throw new BusinessException("MISSING_DOCUMENT", "Veuillez joindre la pièce : " + item.libelle());
+                }
+                validatedUploads.put(item.codeType(), uploadValidator.validate(file));
+            }
+        }
+        String rawTrackingToken = generateTrackingToken();
 
         String slug = generateUniqueSlug(req.cabinetNom());
         LocalDate today = LocalDate.now(ABIDJAN);
@@ -131,7 +185,8 @@ public class OnboardingService {
         CabinetDossier dossier = new CabinetDossier();
         dossier.setCabinet(cabinet);
         dossier.setNumeroDossier(dossierNum);
-        dossier.setStatut(StatutDossierCabinet.DOCUMENTS_MANQUANTS);
+        dossier.setStatut(withUploads ? StatutDossierCabinet.SOUMIS : StatutDossierCabinet.DOCUMENTS_MANQUANTS);
+        dossier.setJetonSuiviHash(hashToken(rawTrackingToken));
         dossier.setTypePromoteur(req.typePromoteur());
         dossier.setRaisonSociale(req.raisonSociale());
         dossier.setFormeJuridique(req.formeJuridique());
@@ -145,36 +200,159 @@ public class OnboardingService {
         dossier.setDateSoumission(Instant.now());
         dossier = dossierRepository.save(dossier);
 
-        List<DocumentUploadItem> docs = defaultDocsForType(req.typePromoteur());
-
         for (DocumentUploadItem item : docs) {
             CabinetDocument doc = new CabinetDocument();
             doc.setDossier(dossier);
             doc.setCodeType(item.codeType());
             doc.setLibelle(item.libelle());
             doc.setDescription(item.description());
-            doc.setNomFichier(item.nomFichier());
-            doc.setTailleLabel(item.tailleLabel());
-            doc.setStatut(StatutDocumentDossier.EN_ATTENTE);
+            if (withUploads) {
+                DocumentUploadValidator.ValidatedUpload upload = validatedUploads.get(item.codeType());
+                DocumentStorage.StoredDocument stored = documentStorage.store(
+                        "cabinet-dossiers/" + dossier.getNumeroDossier(), upload.bytes(), upload.extension()
+                );
+                doc.setNomFichier(upload.filename());
+                doc.setTailleLabel(upload.sizeLabel());
+                doc.setStorageKey(stored.storageKey());
+                doc.setContentType(stored.contentType());
+                doc.setTailleOctets(stored.sizeBytes());
+                doc.setStatut(StatutDocumentDossier.DEPOSE);
+            } else {
+                doc.setStatut(StatutDocumentDossier.EN_ATTENTE);
+            }
             documentRepository.save(doc);
         }
 
         CabinetDossierHistory h = new CabinetDossierHistory();
         h.setDossier(dossier);
-        h.setEvenement("Demande enregistrée");
+        h.setEvenement(withUploads ? "Dossier soumis" : "Demande enregistrée");
         h.setAuteur(resp.getNomComplet());
-        h.setDetails(docs.size() + " pièces justificatives restent à fournir");
+        h.setDetails(withUploads
+                ? docs.size() + " pièces justificatives transmises et prêtes pour vérification"
+                : docs.size() + " pièces justificatives restent à fournir");
         h.setDateEvenement(Instant.now());
         historyRepository.save(h);
 
-        return toDetailDto(dossierRepository.findById(dossier.getId()).orElseThrow());
+        return toDetailDto(dossierRepository.findDetailedByNumeroDossier(dossier.getNumeroDossier()).orElseThrow(), rawTrackingToken);
     }
 
     @Transactional(readOnly = true)
-    public CabinetDossierDetailDto getDossierTracking(String numeroDossier) {
+    public CabinetDossierDetailDto getDossierTracking(String numeroDossier, String trackingToken) {
         CabinetDossier dossier = dossierRepository.findDetailedByNumeroDossier(numeroDossier.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("Dossier introuvable : " + numeroDossier));
-        return toDetailDto(dossier);
+        String authorizedToken = matchesTrackingToken(dossier, trackingToken) ? trackingToken : null;
+        return toDetailDto(dossier, authorizedToken);
+    }
+
+    @Transactional
+    public CabinetDossierDetailDto uploadOrReplaceDocument(
+            String numeroDossier,
+            String codeType,
+            MultipartFile file,
+            String trackingToken
+    ) {
+        CabinetDossier dossier = dossierRepository.findDetailedByNumeroDossier(numeroDossier.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("Dossier introuvable : " + numeroDossier));
+        requireValidTrackingToken(dossier, trackingToken);
+        if (dossier.getStatut() == StatutDossierCabinet.APPROUVE
+                || dossier.getStatut() == StatutDossierCabinet.REJETE
+                || dossier.getStatut() == StatutDossierCabinet.SUSPENDU
+                || dossier.getStatut() == StatutDossierCabinet.EN_VERIFICATION) {
+            throw new BusinessException(
+                    "UPLOAD_NOT_ALLOWED",
+                    "Le dépôt de pièces n'est plus autorisé pour ce dossier."
+            );
+        }
+
+        CabinetDocument doc = documentRepository.findByDossierIdOrderByIdAsc(dossier.getId()).stream()
+                .filter(d -> d.getCodeType().equalsIgnoreCase(codeType))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Pièce justificative inconnue : " + codeType));
+        boolean replacement = doc.getStorageKey() != null;
+
+        DocumentUploadValidator.ValidatedUpload upload = uploadValidator.validate(file);
+        DocumentStorage.StoredDocument stored = documentStorage.store(
+                "cabinet-dossiers/" + dossier.getNumeroDossier(), upload.bytes(), upload.extension()
+        );
+        String previousKey = doc.getStorageKey();
+        doc.setNomFichier(upload.filename());
+        doc.setTailleLabel(upload.sizeLabel());
+        doc.setStorageKey(stored.storageKey());
+        doc.setContentType(stored.contentType());
+        doc.setTailleOctets(stored.sizeBytes());
+        doc.setStatut(StatutDocumentDossier.DEPOSE);
+        doc.setCommentaire(null);
+        documentRepository.save(doc);
+        if (previousKey != null) {
+            documentStorage.delete(previousKey);
+        }
+
+        List<CabinetDocument> allDocs = documentRepository.findByDossierIdOrderByIdAsc(dossier.getId());
+        boolean allDeposed = allDocs.stream().allMatch(d -> d.getStatut() == StatutDocumentDossier.DEPOSE
+                || d.getStatut() == StatutDocumentDossier.VALIDE);
+        if (allDeposed && dossier.getStatut() != StatutDossierCabinet.SOUMIS) {
+            dossier.setStatut(StatutDossierCabinet.SOUMIS);
+            dossier.setMotifDecision(null);
+            dossierRepository.save(dossier);
+        }
+
+        CabinetDossierHistory h = new CabinetDossierHistory();
+        h.setDossier(dossier);
+        h.setEvenement(replacement ? "Pièce remplacée" : "Pièce déposée");
+        h.setAuteur(dossier.getPromoteurNom() != null ? dossier.getPromoteurNom() : "Promoteur");
+        h.setDetails(doc.getLibelle() + " — " + upload.filename() + " (" + upload.sizeLabel() + ")");
+        h.setDateEvenement(Instant.now());
+        historyRepository.save(h);
+
+        return toDetailDto(
+                dossierRepository.findDetailedByNumeroDossier(dossier.getNumeroDossier()).orElseThrow(),
+                trackingToken
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public DownloadableFile downloadDocument(String numeroDossier, String codeType, String trackingToken) {
+        CabinetDossier dossier = dossierRepository.findDetailedByNumeroDossier(numeroDossier.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("Dossier introuvable : " + numeroDossier));
+        requireValidTrackingToken(dossier, trackingToken);
+        CabinetDocument doc = documentRepository.findByDossierIdOrderByIdAsc(dossier.getId()).stream()
+                .filter(d -> d.getCodeType().equalsIgnoreCase(codeType))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Pièce justificative inconnue : " + codeType));
+        return new DownloadableFile(
+                documentStorage.load(doc.getStorageKey()),
+                doc.getNomFichier() != null ? doc.getNomFichier() : codeType + ".pdf",
+                doc.getContentType() != null ? doc.getContentType() : "application/octet-stream"
+        );
+    }
+
+    private void requireValidTrackingToken(CabinetDossier dossier, String token) {
+        if (!matchesTrackingToken(dossier, token)) {
+            throw new ForbiddenException("Jeton de suivi invalide ou expiré. Veuillez réutiliser le lien fourni à l'inscription.");
+        }
+    }
+
+    private boolean matchesTrackingToken(CabinetDossier dossier, String token) {
+        if (token == null || token.isBlank() || dossier.getJetonSuiviHash() == null) return false;
+        return MessageDigest.isEqual(
+                hashToken(token).getBytes(StandardCharsets.UTF_8),
+                dossier.getJetonSuiviHash().getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    private String hashToken(String token) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 indisponible", e);
+        }
+    }
+
+    private String generateTrackingToken() {
+        byte[] bytes = new byte[32];
+        secureRandom.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     @Transactional
@@ -253,6 +431,10 @@ public class OnboardingService {
     }
 
     public CabinetDossierDetailDto toDetailDto(CabinetDossier d) {
+        return toDetailDto(d, null);
+    }
+
+    public CabinetDossierDetailDto toDetailDto(CabinetDossier d, String jetonSuivi) {
         Cabinet c = d.getCabinet();
         boolean passwordAccountActivated = d.getPromoteurEmail() != null
                 && utilisateurRepository
@@ -262,7 +444,8 @@ public class OnboardingService {
         List<CabinetDocumentDto> docs = documentRepository.findByDossierIdOrderByIdAsc(d.getId()).stream()
                 .map(doc -> new CabinetDocumentDto(
                         doc.getId(), doc.getCodeType(), doc.getLibelle(), doc.getDescription(),
-                        doc.getNomFichier(), doc.getTailleLabel(), doc.getStatut(), doc.getCommentaire()
+                        doc.getNomFichier(), doc.getTailleLabel(), doc.getStatut(), doc.getCommentaire(),
+                        doc.getStorageKey() != null
                 )).toList();
 
         List<CabinetDossierHistoryDto> hist = historyRepository.findByDossierIdOrderByDateEvenementDesc(d.getId()).stream()
@@ -276,7 +459,7 @@ public class OnboardingService {
                 d.getNumeroDossier(), d.getStatut(), d.getTypePromoteur(), d.getRaisonSociale(), d.getFormeJuridique(),
                 d.getNumeroRccm(), d.getNumeroDfe(), d.getRepresentantLegal(), d.getPromoteurNom(), d.getPromoteurTelephone(),
                 d.getPromoteurEmail(), d.getPromoteurCni(), passwordAccountActivated, d.getMotifDecision(), d.getVerifiePar(),
-                d.getDateSoumission(), d.getDateDecision(), docs, hist
+                d.getDateSoumission(), d.getDateDecision(), docs, hist, jetonSuivi
         );
     }
 

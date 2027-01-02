@@ -4,6 +4,7 @@ import ci.moncabinet.modules.auth.domain.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import java.util.Set;
 
@@ -75,5 +76,26 @@ public final class AuthDtos {
             String refreshToken,
             long expiresInMs,
             UserProfileDto user
+    ) {}
+
+    public record ChangePasswordRequest(
+            @NotBlank(message = "Le mot de passe actuel est requis") String currentPassword,
+            @NotBlank(message = "Le nouveau mot de passe est requis")
+            @Size(min = 12, message = "Le mot de passe doit contenir au moins 12 caractères.")
+            String newPassword
+    ) {}
+
+    public record ForgotPasswordRequest(
+            @NotBlank(message = "L'adresse e-mail est requise") @Email(message = "Format d'adresse e-mail invalide") String email,
+            String cabinetSlug
+    ) {}
+
+    public record ResetPasswordRequest(
+            @NotBlank(message = "L'adresse e-mail est requise") @Email(message = "Format d'adresse e-mail invalide") String email,
+            String cabinetSlug,
+            @NotBlank(message = "Le code de vérification est requis") String code,
+            @NotBlank(message = "Le nouveau mot de passe est requis")
+            @Size(min = 12, message = "Le mot de passe doit contenir au moins 12 caractères.")
+            String newPassword
     ) {}
 }

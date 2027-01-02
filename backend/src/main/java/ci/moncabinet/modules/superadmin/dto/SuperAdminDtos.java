@@ -5,6 +5,7 @@ import ci.moncabinet.modules.superadmin.domain.PrioriteTicket;
 import ci.moncabinet.modules.superadmin.domain.StatutPlatformPayment;
 import ci.moncabinet.modules.superadmin.domain.StatutTicket;
 import ci.moncabinet.modules.tenant.domain.StatutAbonnement;
+import ci.moncabinet.modules.tenant.domain.StatutDocumentDossier;
 import ci.moncabinet.modules.tenant.domain.StatutDossierCabinet;
 import ci.moncabinet.modules.tenant.dto.OnboardingDtos.CabinetDossierDetailDto;
 import jakarta.validation.constraints.NotBlank;
@@ -55,6 +56,11 @@ public final class SuperAdminDtos {
     public record VerificationDecisionRequest(
             @NotNull StatutDossierCabinet statut,
             String motif
+    ) {}
+
+    public record DocumentDecisionRequest(
+            @NotNull StatutDocumentDossier statut,
+            String commentaire
     ) {}
 
     public record MapProfileSettingsDto(

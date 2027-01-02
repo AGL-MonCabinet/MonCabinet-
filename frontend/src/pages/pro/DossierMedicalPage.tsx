@@ -15,7 +15,7 @@ import {
   Thermometer,
   Weight,
 } from 'lucide-react';
-import { apiFetch, downloadPdf } from '../../lib/api';
+import { apiFetch, ApiClientError, downloadFile, downloadPdf } from '../../lib/api';
 import { formatDateFr, formatDateTimeFr } from '../../lib/format';
 import type { DossierMedicalDetail, Patient } from '../../types/api';
 import { Badge } from '../../components/ui/Badge';
@@ -395,9 +395,22 @@ export function DossierMedicalPage() {
                   </div>
                   <h3 className="mt-2 font-display text-sm font-bold">{d.titre}</h3>
                   <p className="text-xs text-light-text-secondary">{d.resume ?? d.nomFichier}</p>
-                  <p className="mt-2 font-mono text-[11px] text-light-text-muted">
-                    {d.nomFichier} ({d.tailleLabel})
-                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <p className="truncate font-mono text-[11px] text-light-text-muted">
+                      {d.nomFichier}{d.tailleLabel ? ` (${d.tailleLabel})` : ''}
+                    </p>
+                    {d.fichierDisponible && (
+                      <button
+                        type="button"
+                        onClick={() => void downloadFile(`/api/medical/documents/${d.id}/download`, d.nomFichier)
+                          .catch((err) => toast.error('Téléchargement impossible', err instanceof ApiClientError ? err.message : 'Erreur.'))}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-light-primary hover:bg-light-surface-2 dark:text-dark-primary dark:hover:bg-dark-surface-2"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Télécharger
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
               {dossier.documents.length === 0 && (

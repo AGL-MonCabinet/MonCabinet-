@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { AuthResponse, Role, UserProfile } from '../types/api';
 
 const STORAGE_KEY = 'moncabinet-auth-v1';
+export const DEMO_MODE_ENABLED = import.meta.env.DEV;
 export const DEMO_ACCESS_TOKEN = 'moncabinet-demo-access-token';
 export const DEMO_PATIENT_ACCESS_TOKEN = 'moncabinet-demo-patient-access-token';
 
@@ -20,7 +21,10 @@ function loadInitial(): { accessToken: string | null; refreshToken: string | nul
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { accessToken: null, refreshToken: null, user: null };
     const parsed = JSON.parse(raw);
-    if (parsed.accessToken === DEMO_ACCESS_TOKEN) {
+    if (
+      parsed.accessToken === DEMO_ACCESS_TOKEN ||
+      (!DEMO_MODE_ENABLED && parsed.accessToken === DEMO_PATIENT_ACCESS_TOKEN)
+    ) {
       localStorage.removeItem(STORAGE_KEY);
       return { accessToken: null, refreshToken: null, user: null };
     }

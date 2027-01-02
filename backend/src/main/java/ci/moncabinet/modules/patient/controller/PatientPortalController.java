@@ -2,6 +2,7 @@ package ci.moncabinet.modules.patient.controller;
 
 import ci.moncabinet.core.common.ForbiddenException;
 import ci.moncabinet.core.security.AuthenticatedUser;
+import ci.moncabinet.core.storage.FileDownloadResponse;
 import ci.moncabinet.modules.medical.dto.MedicalDtos.DocumentMedicalDto;
 import ci.moncabinet.modules.medical.dto.MedicalDtos.DossierMedicalDetailDto;
 import ci.moncabinet.modules.medical.dto.MedicalDtos.OrdonnanceDto;
@@ -84,5 +85,16 @@ public class PatientPortalController {
     @GetMapping("/documents")
     public ResponseEntity<List<DocumentMedicalDto>> listMyDocuments(@AuthenticationPrincipal AuthenticatedUser user) {
         return ResponseEntity.ok(dossierMedicalService.listDocumentsForPatient(user));
+    }
+
+    @GetMapping("/documents/{id}/download")
+    public ResponseEntity<byte[]> downloadMyDocument(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable Long id
+    ) {
+        return FileDownloadResponse.of(
+                dossierMedicalService.downloadDocumentForPatient(user, id),
+                "document-medical-" + id
+        );
     }
 }

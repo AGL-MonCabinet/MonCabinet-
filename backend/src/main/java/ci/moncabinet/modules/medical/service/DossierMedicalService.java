@@ -8,6 +8,9 @@ import ci.moncabinet.core.common.BusinessException;
 import ci.moncabinet.core.common.ConflictException;
 import ci.moncabinet.core.common.ForbiddenException;
 import ci.moncabinet.core.common.ResourceNotFoundException;
+import ci.moncabinet.core.storage.DocumentStorage;
+import ci.moncabinet.core.storage.DocumentUploadValidator;
+import ci.moncabinet.core.storage.DownloadableFile;
 import ci.moncabinet.modules.auth.domain.*;
 import ci.moncabinet.modules.tenant.domain.*;
 import ci.moncabinet.modules.patient.domain.*;
@@ -30,6 +33,7 @@ import ci.moncabinet.modules.notification.repository.*;
 import ci.moncabinet.core.security.AuthenticatedUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -56,6 +60,8 @@ public class DossierMedicalService {
     private final PatientService patientService;
     private final FacturationService facturationService;
     private final PdfService pdfService;
+    private final DocumentStorage documentStorage;
+    private final DocumentUploadValidator uploadValidator;
 
     public DossierMedicalService(
             DossierMedicalRepository dossierMedicalRepository,
@@ -71,7 +77,9 @@ public class DossierMedicalService {
             FactureRepository factureRepository,
             PatientService patientService,
             FacturationService facturationService,
-            PdfService pdfService
+            PdfService pdfService,
+            DocumentStorage documentStorage,
+            DocumentUploadValidator uploadValidator
     ) {
         this.dossierMedicalRepository = dossierMedicalRepository;
         this.patientRepository = patientRepository;
@@ -87,6 +95,8 @@ public class DossierMedicalService {
         this.patientService = patientService;
         this.facturationService = facturationService;
         this.pdfService = pdfService;
+        this.documentStorage = documentStorage;
+        this.uploadValidator = uploadValidator;
     }
 
     @Transactional
@@ -408,6 +418,73 @@ public class DossierMedicalService {
         return toDocumentDto(saved);
     }
 
+    @Transactional
+    public DocumentMedicalDto createDocumentWithFile(
+            AuthenticatedUser user,
+            UploadDocumentMedicalRequest req,
+            MultipartFile file
+    ) {
+        Praticien praticien = requirePraticien(user);
+        Patient patient = patientRepository.findByIdAndCabinetId(req.patientId(), user.getCabinetId())
+                .orElseThrow(() -> new ResourceNotFoundException("Patient introuvable dans ce cabinet."));
+        DocumentUploadValidator.ValidatedUpload upload = uploadValidator.validate(file);
+        DocumentStorage.StoredDocument stored = documentStorage.store(
+                "medical/" + user.getCabinetId() + "/" + patient.getId(), upload.bytes(), upload.extension()
+        );
+
+        DocumentMedical doc = new DocumentMedical();
+        doc.setCabinet(patient.getCabinet());
+        doc.setPatient(patient);
+        doc.setPraticien(praticien);
+        doc.setTitre(req.titre().trim());
+        doc.setCategorie(req.categorie());
+        doc.setNomFichier(upload.filename());
+        doc.setTailleLabel(upload.sizeLabel());
+        doc.setStorageKey(stored.storageKey());
+        doc.setContentType(stored.contentType());
+        doc.setTailleOctets(stored.sizeBytes());
+        doc.setResume(req.resume());
+        doc.setDateDocument(req.dateDocument() != null ? req.dateDocument() : LocalDate.now(ABIDJAN_ZONE));
+        DocumentMedical saved = documentMedicalRepository.save(doc);
+
+        DossierMedical dm = getOrCreateDossier(user.getCabinetId(), patient.getId());
+        logAccess(user, dm, ActionAudit.MODIFICATION_DOSSIER,
+                "Ajout document médical avec fichier : " + saved.getTitre() + " (" + upload.filename() + ")");
+        return toDocumentDto(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public DownloadableFile downloadDocumentForPractitioner(AuthenticatedUser user, Long documentId) {
+        requirePraticien(user);
+        DocumentMedical doc = documentMedicalRepository.findByIdAndCabinetId(documentId, user.getCabinetId())
+                .orElseThrow(() -> new ResourceNotFoundException("Document médical introuvable."));
+        DossierMedical dm = getOrCreateDossier(user.getCabinetId(), doc.getPatient().getId());
+        logAccess(user, dm, ActionAudit.CONSULTATION_DOSSIER,
+                "Téléchargement document médical : " + doc.getTitre() + " (" + doc.getNomFichier() + ")");
+        return loadDocument(doc);
+    }
+
+    @Transactional(readOnly = true)
+    public DownloadableFile downloadDocumentForPatient(AuthenticatedUser user, Long documentId) {
+        if (user.getPatientId() == null) {
+            throw new ForbiddenException("Aucun dossier patient rattaché.");
+        }
+        DocumentMedical doc = documentMedicalRepository.findByIdAndCabinetId(documentId, user.getCabinetId())
+                .orElseThrow(() -> new ResourceNotFoundException("Document médical introuvable."));
+        if (!doc.getPatient().getId().equals(user.getPatientId())) {
+            throw new ForbiddenException("Accès refusé à ce document médical.");
+        }
+        return loadDocument(doc);
+    }
+
+    private DownloadableFile loadDocument(DocumentMedical doc) {
+        return new DownloadableFile(
+                documentStorage.load(doc.getStorageKey()),
+                doc.getNomFichier() != null ? doc.getNomFichier() : "document-" + doc.getId(),
+                doc.getContentType() != null ? doc.getContentType() : "application/octet-stream"
+        );
+    }
+
     @Transactional(readOnly = true)
     public List<OrdonnanceDto> listOrdonnancesForPatient(AuthenticatedUser user) {
         if (user.getPatientId() == null) {
@@ -482,7 +559,8 @@ public class DossierMedicalService {
                 doc.getNomFichier(),
                 doc.getTailleLabel(),
                 doc.getResume(),
-                doc.getDateDocument()
+                doc.getDateDocument(),
+                doc.getStorageKey() != null
         );
     }
 

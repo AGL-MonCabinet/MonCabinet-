@@ -4,14 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Eye, EyeOff, Lock, LogIn, Mail } from 'lucide-react';
 import { AuthSplitLayout } from '../../components/auth/AuthSplitLayout';
 import { apiFetch, ApiClientError } from '../../lib/api';
-import { DEMO_ACCESS_TOKEN, DEMO_PATIENT_ACCESS_TOKEN, useAuthStore } from '../../stores/authStore';
+import { DEMO_ACCESS_TOKEN, useAuthStore } from '../../stores/authStore';
 import { AuthResponse, CabinetSummary } from '../../types/api';
 import { toast } from '../../stores/toastStore';
 
 const DEMO_MODE_ENABLED = import.meta.env.DEV;
 
 const QUICK_PRESETS = [
-  { label: 'Patient', email: 'awa@patient.ci', password: 'Patient2026!', slug: 'horizon-abidjan' },
   { label: 'Super Admin', email: 'superadmin@moncabinet.ci', password: 'SuperAdmin2026!', slug: '' },
   { label: 'Praticien', email: 'dr.diallo@horizon.ci', password: 'Horizon2026!', slug: 'horizon-abidjan' },
   { label: 'Responsable', email: 'gerant@horizon.ci', password: 'Horizon2026!', slug: 'horizon-abidjan' },
@@ -38,30 +37,6 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (DEMO_MODE_ENABLED && email.trim().toLowerCase() === 'awa@patient.ci' && password === 'Patient2026!') {
-      setSession({
-        accessToken: DEMO_PATIENT_ACCESS_TOKEN,
-        refreshToken: DEMO_PATIENT_ACCESS_TOKEN,
-        expiresInMs: 60 * 60 * 1000,
-        user: {
-          id: 50,
-          cabinetId: 1,
-          cabinetSlug: 'horizon-abidjan',
-          cabinetNom: 'Cabinet Médical Horizon',
-          nom: 'Koné',
-          prenom: 'Awa',
-          nomComplet: 'Awa Koné',
-          email: 'awa@patient.ci',
-          telephone: '+225 07 11 22 33 44',
-          roles: ['PATIENT'],
-          praticienId: null,
-          patientId: 10,
-        },
-      });
-      toast.success('Mode patient activé', 'Accès de démonstration ouvert.');
-      navigate('/patient', { replace: true });
-      return;
-    }
     if (DEMO_MODE_ENABLED && !email.trim() && !password.trim()) {
       setSession({
         accessToken: DEMO_ACCESS_TOKEN,

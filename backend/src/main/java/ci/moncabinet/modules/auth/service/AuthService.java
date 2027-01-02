@@ -24,6 +24,7 @@ import ci.moncabinet.modules.notification.repository.*;
 import ci.moncabinet.core.security.AuthenticatedUser;
 import ci.moncabinet.core.security.JwtService;
 import ci.moncabinet.modules.notification.service.SmsService;
+import ci.moncabinet.modules.tenant.service.OnboardingService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -316,6 +317,72 @@ public class AuthService {
                 : utilisateurRepository.findById(currentUser.getId())
                         .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable."));
         return toUserProfile(user, currentUser.getPraticienId());
+    }
+
+    @Transactional
+    public void changePassword(AuthenticatedUser currentUser, ChangePasswordRequest request) {
+        Utilisateur user = currentUser.getCabinetId() != null
+                ? utilisateurRepository.findByIdAndCabinetId(currentUser.getId(), currentUser.getCabinetId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable."))
+                : utilisateurRepository.findById(currentUser.getId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable."));
+        if (OnboardingService.PENDING_PASSWORD_HASH.equals(user.getPasswordHash())
+                || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new BusinessException("INVALID_CURRENT_PASSWORD", "Le mot de passe actuel est incorrect.", HttpStatus.UNAUTHORIZED);
+        }
+        if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
+            throw new BusinessException("PASSWORD_UNCHANGED", "Le nouveau mot de passe doit être différent de l'actuel.");
+        }
+        applyNewPassword(user, request.newPassword());
+    }
+
+    @Transactional
+    public SendSmsCodeResponse forgotPassword(ForgotPasswordRequest request) {
+        Utilisateur user = resolveStaffUserByEmail(request.email(), request.cabinetSlug());
+        if (user.getTelephone() == null || user.getTelephone().isBlank()) {
+            throw new BusinessException("PHONE_MISSING", "Aucun numéro de téléphone vérifié n'est associé à ce compte.");
+        }
+        return sendPatientVerificationCode(
+                user.getCabinet().getSlug(),
+                new SendSmsCodeRequest(user.getTelephone(), user.getEmail())
+        );
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        Utilisateur user = resolveStaffUserByEmail(request.email(), request.cabinetSlug());
+        verifyAndConsumeCode(user.getCabinet().getId(), user.getTelephone(), request.code());
+        applyNewPassword(user, request.newPassword());
+    }
+
+    private void applyNewPassword(Utilisateur user, String rawPassword) {
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.setFailedLoginAttempts(0);
+        user.setLockedUntil(null);
+        utilisateurRepository.save(user);
+        refreshTokenRepository.deleteByUtilisateurId(user.getId());
+    }
+
+    private Utilisateur resolveStaffUserByEmail(String email, String cabinetSlug) {
+        List<Utilisateur> matches = (cabinetSlug != null && !cabinetSlug.isBlank())
+                ? utilisateurRepository.findByEmailAndCabinetSlug(email.trim(), cabinetSlug.trim())
+                        .map(List::of).orElseGet(List::of)
+                : utilisateurRepository.findAllByEmailIgnoreCase(email.trim());
+        if (matches.isEmpty()) {
+            throw new ResourceNotFoundException("Aucun compte correspondant à cette adresse e-mail.");
+        }
+        if (matches.size() > 1) {
+            throw new BusinessException("AMBIGUOUS_CABINET", "Plusieurs cabinets correspondent à cet e-mail. Sélectionnez votre cabinet.");
+        }
+        Utilisateur user = matches.get(0);
+        if (!user.isActif()) {
+            throw new ForbiddenException("ACCOUNT_DISABLED", "Ce compte est désactivé.");
+        }
+        if (user.getRoles().equals(Set.of(Role.PATIENT))) {
+            throw new ForbiddenException("PATIENT_PASSWORD_RESET_UNAVAILABLE",
+                    "Les patients se connectent uniquement avec leur code SMS.");
+        }
+        return user;
     }
 
     private AuthResponse issueTokens(Utilisateur user) {

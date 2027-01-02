@@ -47,6 +47,15 @@ public class DocumentMedical extends AuditableEntity {
     @Column(name = "date_document", nullable = false)
     private LocalDate dateDocument = LocalDate.now();
 
+    @Column(name = "storage_key", length = 255)
+    private String storageKey;
+
+    @Column(name = "content_type", length = 100)
+    private String contentType;
+
+    @Column(name = "taille_octets")
+    private Long tailleOctets;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Cabinet getCabinet() { return cabinet; }
@@ -67,4 +76,10 @@ public class DocumentMedical extends AuditableEntity {
     public void setResume(String resume) { this.resume = resume; }
     public LocalDate getDateDocument() { return dateDocument; }
     public void setDateDocument(LocalDate dateDocument) { this.dateDocument = dateDocument; }
+    public String getStorageKey() { return storageKey; }
+    public void setStorageKey(String storageKey) { this.storageKey = storageKey; }
+    public String getContentType() { return contentType; }
+    public void setContentType(String contentType) { this.contentType = contentType; }
+    public Long getTailleOctets() { return tailleOctets; }
+    public void setTailleOctets(Long tailleOctets) { this.tailleOctets = tailleOctets; }
 }

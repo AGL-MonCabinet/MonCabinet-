@@ -69,6 +69,9 @@ public class CabinetDossier extends AuditableEntity {
     @Column(name = "date_decision")
     private Instant dateDecision;
 
+    @Column(name = "jeton_suivi_hash", length = 64)
+    private String jetonSuiviHash;
+
     @OneToMany(mappedBy = "dossier", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CabinetDocument> documents = new ArrayList<>();
 
@@ -112,6 +115,8 @@ public class CabinetDossier extends AuditableEntity {
     public void setDateSoumission(Instant dateSoumission) { this.dateSoumission = dateSoumission; }
     public Instant getDateDecision() { return dateDecision; }
     public void setDateDecision(Instant dateDecision) { this.dateDecision = dateDecision; }
+    public String getJetonSuiviHash() { return jetonSuiviHash; }
+    public void setJetonSuiviHash(String jetonSuiviHash) { this.jetonSuiviHash = jetonSuiviHash; }
     public List<CabinetDocument> getDocuments() { return documents; }
     public void setDocuments(List<CabinetDocument> documents) { this.documents = documents; }
     public List<CabinetDossierHistory> getHistory() { return history; }

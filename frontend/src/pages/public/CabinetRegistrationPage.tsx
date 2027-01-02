@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCircle2 } from 'lucide-react';
 import DotField from '../../components/ui/DotField';
 import { apiFetch, ApiClientError } from '../../lib/api';
+import { saveTrackingToken } from '../../lib/trackingToken';
 import { useThemeStore } from '../../stores/themeStore';
 import { CabinetDossierDetail, TypePromoteur } from '../../types/api';
 import { toast } from '../../stores/toastStore';
@@ -25,6 +26,7 @@ export const CabinetRegistrationPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [createdDossier, setCreatedDossier] = useState<CabinetDossierDetail | null>(null);
   const [certified, setCertified] = useState(false);
+  const [files, setFiles] = useState<Record<string, File>>({});
 
   const [form, setForm] = useState({
     responsableNom: '',
@@ -105,6 +107,11 @@ export const CabinetRegistrationPage: React.FC = () => {
         return false;
     }
 
+    if (step === 4 && docs.some((d) => !files[d.codeType])) {
+      toast.error('Pièces manquantes', 'Joignez chaque pièce justificative (PDF, PNG, JPEG ou WEBP, 10 Mo maximum) pour continuer.');
+      return false;
+    }
+
     return true;
   };
 
@@ -143,36 +150,49 @@ export const CabinetRegistrationPage: React.FC = () => {
       setStep(2);
       return;
     }
+    if (docs.some((d) => !files[d.codeType])) {
+      toast.error('Pièces manquantes', 'Joignez toutes les pièces justificatives avant de soumettre le dossier.');
+      setStep(4);
+      return;
+    }
     setSubmitting(true);
     try {
+      const request = {
+        responsableNom: form.responsableNom,
+        responsablePrenom: form.responsablePrenom,
+        responsableEmail: form.responsableEmail,
+        responsableTelephone: form.responsableTelephone,
+        cabinetNom: form.cabinetNom,
+        typeEtablissement: form.typeEtablissement,
+        specialitePrincipale: form.specialitePrincipale,
+        adresse: form.adresse,
+        commune: form.commune,
+        ville: form.ville,
+        telephonePro: form.telephonePro,
+        emailPro: form.emailPro,
+        responsableMedicoLegal: form.responsableMedicoLegal || null,
+        dateCreationEtablissement: form.dateCreationEtablissement || null,
+        typePromoteur: form.typePromoteur,
+        raisonSociale: form.raisonSociale || null,
+        formeJuridique: form.formeJuridique || null,
+        numeroRccm: form.numeroRccm || null,
+        numeroDfe: form.numeroDfe || null,
+        representantLegal: form.representantLegal || null,
+        promoteurNom: form.promoteurNom || null,
+        promoteurTelephone: form.promoteurTelephone || null,
+        promoteurCni: form.promoteurCni || null,
+        documents: [],
+      };
+      const body = new FormData();
+      body.append('request', new Blob([JSON.stringify(request)], { type: 'application/json' }));
+      for (const doc of docs) {
+        body.append(doc.codeType, files[doc.codeType]);
+      }
       const res = await apiFetch<CabinetDossierDetail>('/api/public/onboarding/register', {
         method: 'POST',
-        body: JSON.stringify({
-          responsableNom: form.responsableNom,
-          responsablePrenom: form.responsablePrenom,
-          responsableEmail: form.responsableEmail,
-          responsableTelephone: form.responsableTelephone,
-          cabinetNom: form.cabinetNom,
-          typeEtablissement: form.typeEtablissement,
-          specialitePrincipale: form.specialitePrincipale,
-          adresse: form.adresse,
-          commune: form.commune,
-          ville: form.ville,
-          telephonePro: form.telephonePro,
-          emailPro: form.emailPro,
-          responsableMedicoLegal: form.responsableMedicoLegal || null,
-          dateCreationEtablissement: form.dateCreationEtablissement || null,
-          typePromoteur: form.typePromoteur,
-          raisonSociale: form.raisonSociale || null,
-          formeJuridique: form.formeJuridique || null,
-          numeroRccm: form.numeroRccm || null,
-          numeroDfe: form.numeroDfe || null,
-          representantLegal: form.representantLegal || null,
-          promoteurNom: form.promoteurNom || null,
-          promoteurTelephone: form.promoteurTelephone || null,
-          promoteurCni: form.promoteurCni || null,
-        }),
+        body,
       });
+      saveTrackingToken(res.numeroDossier, res.jetonSuivi);
       setCreatedDossier(res);
       setStep(6);
       toast.success('Demande enregistrée', `Numéro de dossier : ${res.numeroDossier}`);
@@ -659,16 +679,39 @@ export const CabinetRegistrationPage: React.FC = () => {
                       {doc.description}
                     </p>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-light-warning-container text-light-on-warning-container font-label text-label-md">
-                    À joindre
-                  </span>
+                  {files[doc.codeType] ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-light-success-container text-light-on-success-container font-label text-label-md">
+                      Jointe
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full bg-light-warning-container text-light-on-warning-container font-label text-label-md">
+                      À joindre
+                    </span>
+                  )}
                 </div>
+                <label className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-light-outline-variant bg-light-surface-container-low px-3 py-2.5 cursor-pointer dark:border-dark-outline-variant dark:bg-dark-surface-container-high">
+                  <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {files[doc.codeType]
+                      ? `${files[doc.codeType].name} · ${(files[doc.codeType].size / 1024 / 1024).toFixed(2)} Mo`
+                      : 'Choisir un fichier (PDF, PNG, JPEG ou WEBP · 10 Mo max)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+                    aria-label={`Fichier pour ${doc.libelle}`}
+                    className="font-label text-label-sm file:mr-3 file:rounded-md file:border-0 file:bg-light-primary file:px-3 file:py-1.5 file:text-white"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) setFiles((prev) => ({ ...prev, [doc.codeType]: file }));
+                    }}
+                  />
+                </label>
               </article>
             ))}
           </div>
 
           <div className="rounded-lg border border-light-outline-variant bg-light-surface dark:bg-dark-surface-container-high p-3 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Le dépôt sécurisé des fichiers n&apos;est pas disponible pour le moment. Votre demande sera créée avec ces pièces indiquées comme manquantes ; aucun fichier ne sera considéré comme transmis.
+            Les pièces sont transmises de façon sécurisée lors de l&apos;enregistrement. Un jeton privé de suivi vous sera remis à l&apos;issue pour déposer ou remplacer une pièce ; conservez-le précieusement.
           </div>
 
           <div className="flex justify-between">
@@ -713,16 +756,13 @@ export const CabinetRegistrationPage: React.FC = () => {
           </div>
 
           <div className="p-4 rounded-xl bg-light-surface dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
-            <span className="font-label text-label-md">Pièces justificatives ({docs.length} à joindre)</span>
+            <span className="font-label text-label-md">Pièces justificatives ({docs.length} fichiers joints)</span>
             {docs.map((d) => (
               <p key={d.codeType} className="font-body text-body-sm text-light-on-surface-variant">
-                • {d.libelle}
+                • {d.libelle} — {files[d.codeType]?.name || 'manquante'}
               </p>
             ))}
           </div>
-          <p className="font-body text-body-sm text-light-on-surface-variant">
-            Les pièces ne seront pas transmises avec cette demande. Le suivi indiquera qu&apos;elles restent à fournir.
-          </p>
 
           <label className="inline-flex items-center gap-2.5 cursor-pointer">
             <input
@@ -782,7 +822,7 @@ export const CabinetRegistrationPage: React.FC = () => {
             </div>
             <div>
               <span className="font-label text-label-md text-light-on-surface-variant">Prochaine étape</span>
-              <p className="font-body text-body-sm text-light-on-surface-variant">Fournir les pièces manquantes</p>
+              <p className="font-body text-body-sm text-light-on-surface-variant">Instruction par MonCabinet</p>
             </div>
           </div>
 

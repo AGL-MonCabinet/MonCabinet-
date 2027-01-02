@@ -25,12 +25,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Map;
@@ -511,6 +513,172 @@ class MonCabinetBusinessAndSecurityTests {
                         .header("Authorization", "Bearer " + drToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].titre").isNotEmpty());
+    }
+
+    @Test
+    void onboarding_documents_are_stored_downloaded_replaced_and_decided_with_tracking_token() throws Exception {
+        String superToken = loginAndGetToken("superadmin@moncabinet.ci", "SuperAdmin2026!", null);
+        String requestJson = """
+                {
+                  "responsableNom": "Kouassi",
+                  "responsablePrenom": "Amani",
+                  "responsableEmail": "amani.kouassi@clinique-aube.ci",
+                  "responsableTelephone": "+225 07 55 66 77 88",
+                  "cabinetNom": "Clinique de l'Aube",
+                  "typeEtablissement": "Clinique de proximité",
+                  "specialitePrincipale": "Médecine générale",
+                  "adresse": "Rue des Palmiers",
+                  "commune": "Cocody",
+                  "ville": "Abidjan",
+                  "telephonePro": "+225 27 20 33 44 55",
+                  "emailPro": "contact@clinique-aube.ci",
+                  "typePromoteur": "MORALE",
+                  "raisonSociale": "AUBE SANTE SARL",
+                  "formeJuridique": "SARL",
+                  "numeroRccm": "CI-ABJ-2026-B-7788",
+                  "numeroDfe": "2699100-B",
+                  "representantLegal": "Dr Amani Kouassi"
+                }
+                """;
+        byte[] pdf = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n".getBytes(StandardCharsets.UTF_8);
+        MockMultipartFile requestPart = new MockMultipartFile(
+                "request", "", MediaType.APPLICATION_JSON_VALUE, requestJson.getBytes(StandardCharsets.UTF_8)
+        );
+
+        MvcResult regRes = mockMvc.perform(multipart("/api/public/onboarding/register")
+                        .file(requestPart)
+                        .file(new MockMultipartFile("ARRETE_OUVERTURE", "arrete.pdf", "application/pdf", pdf))
+                        .file(new MockMultipartFile("RCCM_DFE", "rccm.pdf", "application/pdf", pdf))
+                        .file(new MockMultipartFile("ORDRE_CNI", "cni.pdf", "application/pdf", pdf)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.statut").value("SOUMIS"))
+                .andExpect(jsonPath("$.jetonSuivi").isNotEmpty())
+                .andExpect(jsonPath("$.documents.length()").value(3))
+                .andExpect(jsonPath("$.documents[0].statut").value("DEPOSE"))
+                .andExpect(jsonPath("$.documents[0].fichierDisponible").value(true))
+                .andReturn();
+        JsonNode reg = objectMapper.readTree(regRes.getResponse().getContentAsString());
+        String token = reg.get("jetonSuivi").asText();
+        String numero = reg.get("numeroDossier").asText();
+        long firstDocId = reg.get("documents").get(0).get("id").asLong();
+
+        // Public tracking without token never leaks the private token or file access.
+        mockMvc.perform(get("/api/public/onboarding/suivi/" + numero))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jetonSuivi").doesNotExist());
+        mockMvc.perform(get("/api/public/onboarding/suivi/" + numero + "/documents/ARRETE_OUVERTURE/download"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/public/onboarding/suivi/" + numero + "/documents/ARRETE_OUVERTURE/download")
+                        .header("X-Suivi-Token", token))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(pdf));
+
+        // Rejection of invalid file types and missing token.
+        mockMvc.perform(multipart("/api/public/onboarding/suivi/" + numero + "/documents/ARRETE_OUVERTURE")
+                        .file(new MockMultipartFile("fichier", "fake.pdf", "application/pdf", "not-a-pdf".getBytes(StandardCharsets.UTF_8)))
+                        .header("X-Suivi-Token", token))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(multipart("/api/public/onboarding/suivi/" + numero + "/documents/ARRETE_OUVERTURE")
+                        .file(new MockMultipartFile("fichier", "other.pdf", "application/pdf", pdf)))
+                .andExpect(status().isForbidden());
+
+        // Token-protected replacement records history.
+        byte[] replacement = "%PDF-1.4\n2 0 obj\n<<>>\nendobj\n%%EOF\n".getBytes(StandardCharsets.UTF_8);
+        mockMvc.perform(multipart("/api/public/onboarding/suivi/" + numero + "/documents/ARRETE_OUVERTURE")
+                        .file(new MockMultipartFile("fichier", "arrete-v2.pdf", "application/pdf", replacement))
+                        .header("X-Suivi-Token", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.history[0].evenement").value("Pièce remplacée"));
+
+        // Super Admin can read, reject with reason, validate per document.
+        mockMvc.perform(get("/api/super-admin/documents/" + firstDocId + "/download")
+                        .header("Authorization", "Bearer " + superToken))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(replacement));
+        mockMvc.perform(patch("/api/super-admin/documents/" + firstDocId + "/decision")
+                        .header("Authorization", "Bearer " + superToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"statut\":\"A_REMPLACER\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("REASON_REQUIRED"));
+        mockMvc.perform(patch("/api/super-admin/documents/" + firstDocId + "/decision")
+                        .header("Authorization", "Bearer " + superToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"statut\":\"A_REMPLACER\",\"commentaire\":\"Document illisible\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statut").value("COMPLEMENT_DEMANDE"));
+        mockMvc.perform(patch("/api/super-admin/documents/" + firstDocId + "/decision")
+                        .header("Authorization", "Bearer " + superToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"statut\":\"VALIDE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.documents[0].statut").value("VALIDE"));
+    }
+
+    @Test
+    void medical_document_upload_download_and_patient_isolation_work() throws Exception {
+        String drToken = loginAndGetToken("dr.diallo@horizon.ci", "Horizon2026!", "horizon-abidjan");
+        String secToken = loginAndGetToken("secretaire@horizon.ci", "Horizon2026!", "horizon-abidjan");
+        Patient patient = patientRepository.findAll().stream()
+                .filter(p -> p.getTelephone().replaceAll("\\s+", "").equals("+2250748123456"))
+                .findFirst().orElseThrow();
+
+        String smsResponse = mockMvc.perform(post("/api/public/cabinets/horizon-abidjan/sms-code")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("telephone", "+225 07 48 12 34 56"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String code = objectMapper.readTree(smsResponse).get("devCodePreview").asText();
+        String patientToken = objectMapper.readTree(mockMvc.perform(
+                        post("/api/public/cabinets/horizon-abidjan/patient-session")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(Map.of("telephone", "+225 07 48 12 34 56", "code", code))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
+
+        byte[] pdf = "%PDF-1.4\n3 0 obj\n<<>>\nendobj\n%%EOF\n".getBytes(StandardCharsets.UTF_8);
+        String reqJson = objectMapper.writeValueAsString(Map.of(
+                "patientId", patient.getId(),
+                "titre", "Bilan biologique uploadé",
+                "categorie", "BIOLOGIE",
+                "resume", "Résultats normaux"
+        ));
+        MockMultipartFile requestPart = new MockMultipartFile(
+                "request", "", MediaType.APPLICATION_JSON_VALUE, reqJson.getBytes(StandardCharsets.UTF_8)
+        );
+        MockMultipartFile filePart = new MockMultipartFile("fichier", "bilan.pdf", "application/pdf", pdf);
+
+        mockMvc.perform(multipart("/api/medical/documents/upload")
+                        .file(requestPart).file(filePart)
+                        .header("Authorization", "Bearer " + secToken))
+                .andExpect(status().isForbidden());
+
+        String docResponse = mockMvc.perform(multipart("/api/medical/documents/upload")
+                        .file(requestPart).file(filePart)
+                        .header("Authorization", "Bearer " + drToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fichierDisponible").value(true))
+                .andExpect(jsonPath("$.nomFichier").value("bilan.pdf"))
+                .andReturn().getResponse().getContentAsString();
+        long docId = objectMapper.readTree(docResponse).get("id").asLong();
+
+        mockMvc.perform(get("/api/medical/documents/" + docId + "/download")
+                        .header("Authorization", "Bearer " + drToken))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(pdf));
+        mockMvc.perform(get("/api/patient/documents/" + docId + "/download")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(pdf));
+        mockMvc.perform(get("/api/medical/documents/" + docId + "/download")
+                        .header("Authorization", "Bearer " + patientToken))
+                .andExpect(status().isForbidden());
+
+        // Another cabinet's practitioner cannot download the file by id.
+        String otherCabinetToken = loginAndGetToken("gerant@saintemarie.ci", "SainteMarie2026!", "sainte-marie-marcory");
+        mockMvc.perform(get("/api/medical/documents/" + docId + "/download")
+                        .header("Authorization", "Bearer " + otherCabinetToken))
+                .andExpect(status().isForbidden());
     }
 
     private static class ListHolder {

@@ -126,7 +126,8 @@ public final class MedicalDtos {
             String nomFichier,
             String tailleLabel,
             String resume,
-            LocalDate dateDocument
+            LocalDate dateDocument,
+            boolean fichierDisponible
     ) {}
 
     public record CreateDocumentMedicalRequest(
@@ -135,6 +136,14 @@ public final class MedicalDtos {
             @NotNull CategorieDocumentMedical categorie,
             @NotBlank String nomFichier,
             String tailleLabel,
+            String resume,
+            LocalDate dateDocument
+    ) {}
+
+    public record UploadDocumentMedicalRequest(
+            @NotNull Long patientId,
+            @NotBlank String titre,
+            @NotNull CategorieDocumentMedical categorie,
             String resume,
             LocalDate dateDocument
     ) {}
