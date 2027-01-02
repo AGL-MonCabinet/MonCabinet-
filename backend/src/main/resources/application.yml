@@ -47,3 +47,9 @@ app:
     login-lockout-minutes: 15
   upload:
     dir: ${APP_UPLOAD_DIR:./uploads/onboarding}
+  assistant:
+    groq:
+      api-key: ${GROQ_API_KEY:}
+      api-url: ${GROQ_API_URL:https://api.groq.com/openai/v1/chat/completions}
+      model: ${GROQ_MODEL:openai/gpt-oss-120b}
+      timeout-seconds: ${GROQ_TIMEOUT_SECONDS:20}

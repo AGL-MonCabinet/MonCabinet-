@@ -1,0 +1,538 @@
+{
+  "plateforme": {
+    "nom": "MonCabinet",
+    "pays": "Côte d'Ivoire",
+    "ville": "Abidjan",
+    "description": "Plateforme web médicale SaaS multi-cabinets facilitant la mise en relation entre les patients, les praticiens indépendants, les cabinets médicaux, les cliniques de proximité et les laboratoires en Côte d'Ivoire.",
+    "conformite": "Conformité Loi n° 2013-450 relative à la protection des données à caractère personnel en Côte d'Ivoire. Secret médical strictement cloisonné (accès aux dossiers médicaux, diagnostics et ordonnances réservé au seul rôle Praticien).",
+    "pwa": "Application web progressive (PWA) installable sur ordinateur et tablette. Elle conserve l'interface en cache et signale immédiatement l'état du réseau.",
+    "contact": {
+      "email": "support@moncabinet.ci",
+      "telephone": "+225 27 20 00 00 00",
+      "horaires": "Lundi – Samedi · 08h00 – 18h00",
+      "adresse": "Abidjan, Côte d'Ivoire"
+    },
+    "urgences": "MonCabinet n'est pas un service d'urgence médicale. En cas d'urgence vitale, contacter immédiatement les services d'urgence compétents ou se rendre dans l'établissement de santé le plus proche."
+  },
+  "tarification": {
+    "devise": "FCFA",
+    "essai_gratuit": "30 jours d'essai gratuit pour les cabinets et cliniques. Sans abonnement actif à l'issue de l'essai, aucune donnée n'est supprimée : l'espace passe simplement en lecture seule.",
+    "moyens_paiement_locaux": ["Wave", "Orange Money", "MTN Mobile Money"],
+    "note_importante": "Les tarifs exacts ci-dessous proviennent du référentiel d'offres MonCabinet (DemoDataSeeder et migration V4). La formule publique affichée dans la FAQ cabinets est Cabinet Essentiel (30 000 FCFA/mois ou 350 000 FCFA/an, jusqu'à 5 praticiens). Ne jamais inventer d'autre tarif ou option non listée ici.",
+    "formules": [
+      {
+        "code": "SOLO",
+        "nom": "Formule Solo",
+        "badge": "Indépendant",
+        "tarif_mensuel_fcfa": 25000,
+        "tarif_annuel_fcfa": 250000,
+        "max_praticiens": 1,
+        "description": "1 praticien • Agenda, dossiers médicaux & ordonnances"
+      },
+      {
+        "code": "ESSENTIEL",
+        "nom": "Cabinet Essentiel",
+        "badge": "Populaire",
+        "tarif_mensuel_fcfa": 30000,
+        "tarif_annuel_fcfa": 350000,
+        "max_praticiens": 5,
+        "description": "Jusqu'à 5 praticiens • Facturation, caisse, nombre illimité de patients & rappels SMS inclus"
+      },
+      {
+        "code": "CLINIQUE_PRO",
+        "nom": "Clinique Pro",
+        "badge": "Clinique",
+        "tarif_mensuel_fcfa": 95000,
+        "tarif_annuel_fcfa": 950000,
+        "max_praticiens": 25,
+        "description": "Multi-services, pilotage & statistiques avancées (capacité technique paramétrée à 25 praticiens dans le modèle de données)"
+      }
+    ]
+  },
+  "onboarding_documents": {
+    "description": "Tout cabinet, clinique ou praticien indépendant dépose une demande en ligne, reçoit un numéro de dossier (ex. MC-CI-2026-XXXX), puis téléverse ses pièces justificatives depuis la page de suivi de dossier. Le dossier est ensuite vérifié administrativement par l'équipe plateforme.",
+    "statuts_dossier": [
+      "SOUMIS",
+      "EN_VERIFICATION",
+      "DOCUMENTS_MANQUANTS",
+      "COMPLEMENT_DEMANDE",
+      "APPROUVE",
+      "REJETE",
+      "SUSPENDU"
+    ],
+    "personne_morale": {
+      "type": "MORALE",
+      "libelle": "Cabinet médical, clinique ou établissement (personne morale / société)",
+      "pieces_requises": [
+        {
+          "code": "ARRETE_OUVERTURE",
+          "libelle": "Arrêté ministériel d'autorisation d'ouverture",
+          "description": "Délivré par le Ministère de la Santé (MSHPCMU)."
+        },
+        {
+          "code": "RCCM_DFE",
+          "libelle": "Attestation de conformité & RCCM / DFE",
+          "description": "Pièces juridiques de la société."
+        },
+        {
+          "code": "ORDRE_CNI",
+          "libelle": "CNI du promoteur & Attestation ordinale",
+          "description": "Justificatif d'identité et attestation d'inscription à l'Ordre des Médecins."
+        }
+      ]
+    },
+    "personne_physique": {
+      "type": "PHYSIQUE",
+      "libelle": "Praticien indépendant (personne physique)",
+      "pieces_requises": [
+        {
+          "code": "AUTORISATION_EXERCICE",
+          "libelle": "Autorisation officielle d'exercice",
+          "description": "Document officiel indiquant le droit d'exercer."
+        },
+        {
+          "code": "ORDRE_CNI",
+          "libelle": "CNI / Passeport & Inscription à l'Ordre",
+          "description": "Pièce d'identité et justificatif d'inscription ordinale."
+        },
+        {
+          "code": "JUSTIFICATIF_LOCAL",
+          "libelle": "Justificatif du local / Diplôme (optionnel)",
+          "description": "Bail, attestation de domiciliation ou diplôme complémentaire."
+        }
+      ]
+    },
+    "etapes_inscription": [
+      "Accéder au choix d'inscription (/inscription) ou directement au formulaire d'inscription cabinet/praticien (/inscription-cabinet).",
+      "Choisir le type de promoteur : personne morale (société/clinique) ou personne physique (praticien indépendant).",
+      "Renseigner les informations de la structure (nom, type, spécialité principale, adresse, commune, ville, téléphone, e-mail, numéro d'Ordre si applicable) et accepter les CGU.",
+      "Valider la création de la demande pour recevoir un numéro de dossier unique (ex. MC-CI-2026-XXXX).",
+      "Déposer les pièces justificatives requises au format numérique depuis la page de suivi de dossier (/suivi-dossier).",
+      "Suivre l'instruction administrative jusqu'à l'approbation, puis finaliser la configuration post-approbation (/pro/configuration) : horaires, équipe, tarifs."
+    ]
+  },
+  "roles_et_permissions": {
+    "description": "Cloisonnement strict RBAC (Role-Based Access Control) entre accueil, caisse, pilotage et consultation médicale. Chaque consultation de dossier est journalisée.",
+    "roles": [
+      {
+        "code": "PATIENT",
+        "nom": "Patient",
+        "acces": "Recherche de médecins/cliniques, prise de rendez-vous en ligne, consultation et gestion de ses rendez-vous, historique de ses consultations, dossier médical en lecture, favoris, notifications, profil et paramètres. Connexion par téléphone + code SMS à 6 chiffres."
+      },
+      {
+        "code": "RESPONSABLE",
+        "nom": "Admin / Responsable de cabinet",
+        "acces": "Tableau de bord, agenda, planning d'équipe, fiches administratives patients, gestion des médecins, personnel, services, rapports, rôles & permissions, facturation, caisse, clôture de caisse, configuration post-approbation, paramètres et aide. N'a PAS accès aux dossiers médicaux/ordonnances (secret médical réservé au Praticien)."
+      },
+      {
+        "code": "PRATICIEN",
+        "nom": "Praticien / Médecin",
+        "acces": "Tableau de bord, agenda, fiches patients, et accès EXCLUSIF aux dossiers médicaux, nouvelle consultation (constantes vitales, examen clinique, conduite à tenir), historique des consultations, ordonnances et documents médicaux (biologie, imagerie, certificats). Paramètres et aide."
+      },
+      {
+        "code": "SECRETAIRE",
+        "nom": "Secrétaire médicale",
+        "acces": "Tableau de bord, agenda, planning, fiches administratives patients, paramètres et aide. Pas d'accès aux dossiers médicaux ni à la caisse par défaut."
+      },
+      {
+        "code": "CAISSIERE",
+        "nom": "Caissière",
+        "acces": "Tableau de bord, planning, fiches administratives patients, caisse, encaissement, journal de caisse, clôture de caisse, facturation (y compris prise en charge assurance), paramètres et aide. Pas d'accès aux dossiers médicaux ni aux ordonnances."
+      },
+      {
+        "code": "SUPER_ADMIN",
+        "nom": "Administrateur Plateforme",
+        "acces": "Portail d'administration MonCabinet (gestion des établissements, vérifications de dossiers d'inscription, utilisateurs, abonnements, paiements plateforme, statistiques, support et paramètres globaux)."
+      }
+    ],
+    "matrice_par_defaut": [
+      { "key": "DOSSIERS_MEDICAUX", "label": "Dossiers médicaux & ordonnances", "admin": false, "praticien": true, "secretaire": false, "caissiere": false },
+      { "key": "AGENDA_RDV", "label": "Agenda & prise de rendez-vous", "admin": true, "praticien": true, "secretaire": true, "caissiere": false },
+      { "key": "PATIENTS_ADMIN", "label": "Fiches administratives patients", "admin": true, "praticien": true, "secretaire": true, "caissiere": true },
+      { "key": "FACTURATION_CAISSE", "label": "Facturation & encaissements", "admin": true, "praticien": false, "secretaire": false, "caissiere": true },
+      { "key": "CLOTURE_CAISSE", "label": "Clôture & réouverture caisse", "admin": true, "praticien": false, "secretaire": false, "caissiere": true },
+      { "key": "PARAMETRES_EQUIPE", "label": "Paramètres & gestion équipe", "admin": true, "praticien": false, "secretaire": false, "caissiere": false }
+    ]
+  },
+  "fonctionnalites": {
+    "patients": [
+      "Recherche de médecins, spécialités et établissements de santé (carte interactive en Côte d'Ivoire).",
+      "Consultation des fiches détaillées des praticiens et cliniques.",
+      "Prise de rendez-vous en ligne avec choix du motif et du créneau disponible.",
+      "Authentification sécurisée par numéro de téléphone (+225) et code SMS unique à 6 chiffres.",
+      "Suivi des rendez-vous à venir, reprogrammation et annulation.",
+      "Historique des consultations.",
+      "Accès à son dossier médical personnel.",
+      "Gestion des favoris (médecins/établissements).",
+      "Notifications et rappels SMS avant consultation (selon activation).",
+      "Gestion du profil et des paramètres du compte."
+    ],
+    "praticiens": [
+      "Inscription en tant que praticien indépendant (personne physique) avec vérification administrative.",
+      "Gestion de son agenda et de ses rendez-vous.",
+      "Accès exclusif aux dossiers médicaux des patients suivis (traçabilité et audit).",
+      "Création de consultations (type, tension artérielle, pouls, température, poids, examen clinique, conduite à tenir).",
+      "Rédaction et gestion des ordonnances.",
+      "Gestion des documents médicaux (biologie, imagerie, certificats, autres).",
+      "Historique des consultations.",
+      "Remarque : les fonctionnalités de caisse et facturation sont gérées par les rôles Caissière et Responsable de cabinet. Un praticien indépendant disposant uniquement du rôle Praticien n'a pas accès aux écrans caisse ; s'il inscrit son propre cabinet en tant que promoteur/responsable, il accède alors aux fonctions de gestion et de caisse."
+    ],
+    "cabinets_et_cliniques": [
+      "Inscription en ligne et suivi de validation administrative par numéro de dossier.",
+      "Configuration post-approbation (informations, horaires, équipe, tarifs).",
+      "Gestion des médecins, du personnel et des services.",
+      "Configuration des rôles et de la matrice des permissions (RBAC).",
+      "Gestion de l'agenda, du planning et des fiches administratives patients.",
+      "Facturation avec prise en charge assurance (taux et montant de couverture).",
+      "Caisse complète : encaissements (Wave, Orange Money, MTN MoMo, etc.), journal de caisse et clôture de journée avec calcul d'écart.",
+      "Rapports et pilotage d'activité.",
+      "Portail public dédié à l'établissement (/c/:slug) et référencement sur la carte interactive."
+    ]
+  },
+  "pages": [
+    {
+      "id": "accueil-patients",
+      "nom": "Accueil patients & recherche",
+      "route": "/",
+      "public_cible": "VISITOR,PATIENT",
+      "conditions_acces": "Public",
+      "description": "Page principale permettant de rechercher un médecin, une spécialité ou un établissement de santé en Côte d'Ivoire, explorer la carte interactive et découvrir MonCabinet."
+    },
+    {
+      "id": "cabinets",
+      "nom": "Espace cabinets & cliniques",
+      "route": "/cabinets",
+      "public_cible": "VISITOR,PRATICIEN,RESPONSABLE",
+      "conditions_acces": "Public",
+      "description": "Présentation de la solution MonCabinet pour les cabinets médicaux, cliniques et praticiens indépendants : rôles, fonctionnalités, moyens de paiement locaux, essai gratuit 30 jours, tarifs Essentiel et FAQ."
+    },
+    {
+      "id": "inscription-choix",
+      "nom": "Choisir son inscription",
+      "route": "/inscription",
+      "public_cible": "VISITOR",
+      "conditions_acces": "Public",
+      "description": "Page d'orientation permettant de choisir entre la création d'un espace patient et l'inscription d'un cabinet ou praticien indépendant."
+    },
+    {
+      "id": "inscription-cabinet",
+      "nom": "Inscrire un cabinet / praticien",
+      "route": "/inscription-cabinet",
+      "public_cible": "VISITOR,PRATICIEN,RESPONSABLE",
+      "conditions_acces": "Public",
+      "description": "Formulaire complet d'inscription pour un cabinet médical, une clinique (personne morale) ou un praticien indépendant (personne physique)."
+    },
+    {
+      "id": "suivi-dossier",
+      "nom": "Suivre un dossier d'inscription",
+      "route": "/suivi-dossier",
+      "public_cible": "VISITOR,PRATICIEN,RESPONSABLE",
+      "conditions_acces": "Public (avec numéro de dossier)",
+      "description": "Permet de suivre l'état d'avancement d'une demande d'inscription (ex. MC-CI-2026-0418) et de déposer les pièces justificatives manquantes ou à remplacer."
+    },
+    {
+      "id": "connexion-pro",
+      "nom": "Connexion cabinet / praticien",
+      "route": "/connexion",
+      "public_cible": "VISITOR,PRATICIEN,RESPONSABLE,SECRETAIRE,CAISSIERE",
+      "conditions_acces": "Public",
+      "description": "Page de connexion e-mail/mot de passe pour l'équipe d'un cabinet ou un praticien."
+    },
+    {
+      "id": "connexion-patient",
+      "nom": "Connexion espace patient (SMS)",
+      "route": "/espace-patient-acces",
+      "public_cible": "VISITOR,PATIENT",
+      "conditions_acces": "Public",
+      "description": "Accès à l'espace patient via numéro de téléphone (+225) et code de vérification SMS à 6 chiffres."
+    },
+    {
+      "id": "inscription-patient",
+      "nom": "Créer mon compte patient",
+      "route": "/inscription-patient",
+      "public_cible": "VISITOR",
+      "conditions_acces": "Public",
+      "description": "Formulaire de création de compte patient (nom, prénom, téléphone, e-mail, consentement et vérification SMS)."
+    },
+    {
+      "id": "prendre-rdv",
+      "nom": "Prendre rendez-vous",
+      "route": "/reserver",
+      "public_cible": "VISITOR,PATIENT",
+      "conditions_acces": "Redirige vers l'authentification patient SMS si non connecté",
+      "description": "Point d'entrée vers la réservation d'un créneau de consultation en ligne."
+    },
+    {
+      "id": "aide",
+      "nom": "Centre d'aide & FAQ",
+      "route": "/aide",
+      "public_cible": "VISITOR,PATIENT,PRATICIEN,RESPONSABLE",
+      "conditions_acces": "Public",
+      "description": "Questions fréquentes sur la prise de rendez-vous, la connexion SMS, l'inscription d'un cabinet et la sécurité."
+    },
+    {
+      "id": "service-client",
+      "nom": "Service client",
+      "route": "/service-client",
+      "public_cible": "VISITOR,PATIENT,PRATICIEN,RESPONSABLE",
+      "conditions_acces": "Public",
+      "description": "Coordonnées du support (support@moncabinet.ci, +225 27 20 00 00 00) et formulaire de contact."
+    },
+    {
+      "id": "mentions-legales",
+      "nom": "Mentions légales",
+      "route": "/mentions-legales",
+      "public_cible": "VISITOR",
+      "conditions_acces": "Public",
+      "description": "Informations sur l'éditeur, la responsabilité et la propriété intellectuelle de MonCabinet."
+    },
+    {
+      "id": "confidentialite",
+      "nom": "Politique de confidentialité",
+      "route": "/confidentialite",
+      "public_cible": "VISITOR",
+      "conditions_acces": "Public",
+      "description": "Politique de protection des données personnelles conforme à la Loi n° 2013-450."
+    },
+    {
+      "id": "cgu",
+      "nom": "Conditions générales d'utilisation",
+      "route": "/cgu",
+      "public_cible": "VISITOR",
+      "conditions_acces": "Public",
+      "description": "Cadre contractuel d'utilisation pour les patients et les établissements de santé."
+    },
+    {
+      "id": "cookies",
+      "nom": "Politique cookies",
+      "route": "/cookies",
+      "public_cible": "VISITOR",
+      "conditions_acces": "Public",
+      "description": "Gestion des traceurs et stockages locaux du navigateur."
+    },
+    {
+      "id": "patient-rdv",
+      "nom": "Mes rendez-vous",
+      "route": "/patient/rendez-vous",
+      "public_cible": "PATIENT",
+      "conditions_acces": "Connecté (rôle PATIENT)",
+      "description": "Liste, suivi, reprogrammation et annulation des rendez-vous du patient."
+    },
+    {
+      "id": "patient-historique",
+      "nom": "Historique des consultations",
+      "route": "/patient/historique",
+      "public_cible": "PATIENT",
+      "conditions_acces": "Connecté (rôle PATIENT)",
+      "description": "Historique des consultations passées du patient."
+    },
+    {
+      "id": "patient-dossier",
+      "nom": "Mon dossier médical",
+      "route": "/patient/dossier-medical",
+      "public_cible": "PATIENT",
+      "conditions_acces": "Connecté (rôle PATIENT)",
+      "description": "Accès du patient à son dossier médical personnel."
+    },
+    {
+      "id": "patient-favoris",
+      "nom": "Mes favoris",
+      "route": "/patient/favoris",
+      "public_cible": "PATIENT",
+      "conditions_acces": "Connecté (rôle PATIENT)",
+      "description": "Médecins et établissements favoris enregistrés par le patient."
+    },
+    {
+      "id": "patient-notifications",
+      "nom": "Notifications patient",
+      "route": "/patient/notifications",
+      "public_cible": "PATIENT",
+      "conditions_acces": "Connecté (rôle PATIENT)",
+      "description": "Alertes et rappels de rendez-vous du patient."
+    },
+    {
+      "id": "patient-profil",
+      "nom": "Mon profil patient",
+      "route": "/patient/profil",
+      "public_cible": "PATIENT",
+      "conditions_acces": "Connecté (rôle PATIENT)",
+      "description": "Consultation et mise à jour des coordonnées du patient."
+    },
+    {
+      "id": "patient-parametres",
+      "nom": "Paramètres patient",
+      "route": "/patient/parametres",
+      "public_cible": "PATIENT",
+      "conditions_acces": "Connecté (rôle PATIENT)",
+      "description": "Préférences du compte patient et rappels SMS."
+    },
+    {
+      "id": "pro-dashboard",
+      "nom": "Tableau de bord pro",
+      "route": "/pro/dashboard",
+      "public_cible": "RESPONSABLE,PRATICIEN,SECRETAIRE,CAISSIERE",
+      "conditions_acces": "Connecté (équipe cabinet)",
+      "description": "Vue synthétique d'activité adaptée au rôle connecté."
+    },
+    {
+      "id": "pro-agenda",
+      "nom": "Agenda médical",
+      "route": "/pro/agenda",
+      "public_cible": "RESPONSABLE,PRATICIEN,SECRETAIRE",
+      "conditions_acces": "Connecté (RESPONSABLE, PRATICIEN, SECRETAIRE)",
+      "description": "Gestion des rendez-vous et créneaux du cabinet."
+    },
+    {
+      "id": "pro-planning",
+      "nom": "Planning équipe",
+      "route": "/pro/planning",
+      "public_cible": "RESPONSABLE,SECRETAIRE,CAISSIERE",
+      "conditions_acces": "Connecté (RESPONSABLE, SECRETAIRE, CAISSIERE)",
+      "description": "Organisation des plannings de l'équipe."
+    },
+    {
+      "id": "pro-patients",
+      "nom": "Fiches patients",
+      "route": "/pro/patients",
+      "public_cible": "RESPONSABLE,PRATICIEN,SECRETAIRE,CAISSIERE",
+      "conditions_acces": "Connecté (équipe cabinet)",
+      "description": "Répertoire administratif des patients du cabinet."
+    },
+    {
+      "id": "pro-dossiers",
+      "nom": "Dossiers médicaux",
+      "route": "/pro/dossiers",
+      "public_cible": "PRATICIEN",
+      "conditions_acces": "Connecté (rôle PRATICIEN uniquement)",
+      "description": "Accès strictement réservé aux praticiens pour consulter les dossiers médicaux."
+    },
+    {
+      "id": "pro-nouvelle-consultation",
+      "nom": "Nouvelle consultation",
+      "route": "/pro/nouvelle-consultation",
+      "public_cible": "PRATICIEN",
+      "conditions_acces": "Connecté (rôle PRATICIEN uniquement)",
+      "description": "Saisie des constantes vitales, examen clinique et conduite à tenir."
+    },
+    {
+      "id": "pro-ordonnances",
+      "nom": "Ordonnances",
+      "route": "/pro/ordonnances",
+      "public_cible": "PRATICIEN",
+      "conditions_acces": "Connecté (rôle PRATICIEN uniquement)",
+      "description": "Rédaction et historique des ordonnances médicales."
+    },
+    {
+      "id": "pro-documents-medicaux",
+      "nom": "Documents médicaux",
+      "route": "/pro/documents-medicaux",
+      "public_cible": "PRATICIEN",
+      "conditions_acces": "Connecté (rôle PRATICIEN uniquement)",
+      "description": "Gestion des bilans de biologie, imagerie et certificats médicaux."
+    },
+    {
+      "id": "pro-caisse",
+      "nom": "Caisse",
+      "route": "/pro/caisse",
+      "public_cible": "CAISSIERE,RESPONSABLE",
+      "conditions_acces": "Connecté (CAISSIERE, RESPONSABLE)",
+      "description": "Vue d'ensemble des encaissements et opérations de caisse."
+    },
+    {
+      "id": "pro-encaissement",
+      "nom": "Encaissement",
+      "route": "/pro/encaissement",
+      "public_cible": "CAISSIERE,RESPONSABLE",
+      "conditions_acces": "Connecté (CAISSIERE, RESPONSABLE)",
+      "description": "Enregistrement des règlements patients (espèces, Wave, Orange Money, MTN MoMo)."
+    },
+    {
+      "id": "pro-journal-caisse",
+      "nom": "Journal de caisse",
+      "route": "/pro/journal-caisse",
+      "public_cible": "CAISSIERE,RESPONSABLE",
+      "conditions_acces": "Connecté (CAISSIERE, RESPONSABLE)",
+      "description": "Suivi chronologique des transactions encaissées."
+    },
+    {
+      "id": "pro-cloture-caisse",
+      "nom": "Clôture de caisse",
+      "route": "/pro/cloture-caisse",
+      "public_cible": "CAISSIERE,RESPONSABLE",
+      "conditions_acces": "Connecté (CAISSIERE, RESPONSABLE)",
+      "description": "Clôture de journée avec saisie des espèces comptées et calcul d'écart."
+    },
+    {
+      "id": "pro-facturation",
+      "nom": "Facturation",
+      "route": "/pro/facturation",
+      "public_cible": "CAISSIERE,RESPONSABLE",
+      "conditions_acces": "Connecté (CAISSIERE, RESPONSABLE)",
+      "description": "Gestion des factures et de la prise en charge assurance."
+    },
+    {
+      "id": "pro-medecins",
+      "nom": "Médecins du cabinet",
+      "route": "/pro/medecins",
+      "public_cible": "RESPONSABLE",
+      "conditions_acces": "Connecté (RESPONSABLE uniquement)",
+      "description": "Gestion des praticiens rattachés à l'établissement."
+    },
+    {
+      "id": "pro-personnel",
+      "nom": "Personnel",
+      "route": "/pro/personnel",
+      "public_cible": "RESPONSABLE",
+      "conditions_acces": "Connecté (RESPONSABLE uniquement)",
+      "description": "Gestion des secrétaires, caissières et collaborateurs."
+    },
+    {
+      "id": "pro-services",
+      "nom": "Services & spécialités",
+      "route": "/pro/services",
+      "public_cible": "RESPONSABLE",
+      "conditions_acces": "Connecté (RESPONSABLE uniquement)",
+      "description": "Configuration des services médicaux et motifs de consultation."
+    },
+    {
+      "id": "pro-rapports",
+      "nom": "Rapports d'activité",
+      "route": "/pro/rapports",
+      "public_cible": "RESPONSABLE",
+      "conditions_acces": "Connecté (RESPONSABLE uniquement)",
+      "description": "Indicateurs de suivi et rapports de gestion du cabinet."
+    },
+    {
+      "id": "pro-roles",
+      "nom": "Rôles & permissions",
+      "route": "/pro/roles-permissions",
+      "public_cible": "RESPONSABLE",
+      "conditions_acces": "Connecté (RESPONSABLE uniquement)",
+      "description": "Matrice des habilitations RBAC par module et rôle."
+    },
+    {
+      "id": "pro-configuration",
+      "nom": "Configuration post-approbation",
+      "route": "/pro/configuration",
+      "public_cible": "RESPONSABLE",
+      "conditions_acces": "Connecté (RESPONSABLE uniquement)",
+      "description": "Checklist d'ouverture du cabinet (informations, horaires, équipe, tarifs)."
+    },
+    {
+      "id": "pro-parametres",
+      "nom": "Paramètres pro",
+      "route": "/pro/parametres",
+      "public_cible": "RESPONSABLE,PRATICIEN,SECRETAIRE,CAISSIERE",
+      "conditions_acces": "Connecté (équipe cabinet)",
+      "description": "Paramètres du compte et préférences d'espace."
+    },
+    {
+      "id": "pro-aide",
+      "nom": "Aide espace pro",
+      "route": "/pro/aide",
+      "public_cible": "RESPONSABLE,PRATICIEN,SECRETAIRE,CAISSIERE",
+      "conditions_acces": "Connecté (équipe cabinet)",
+      "description": "Guide d'utilisation interne de l'espace professionnel."
+    }
+  ]
+}

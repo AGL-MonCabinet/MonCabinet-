@@ -1,4 +1,4 @@
-﻿import React, { useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { Navigate, Route, Routes, Link, useLocation } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { useAuthStore } from './stores/authStore';
@@ -6,6 +6,7 @@ import { useThemeStore } from './stores/themeStore';
 import type { Role } from './types/api';
 import { ToastContainer } from './components/ui/ToastContainer';
 import { PwaLifecycleManager } from './components/pwa/PwaStatusAndInstall';
+import { MonCabinetChatWidget } from './components/chat/MonCabinetChatWidget';
 import { Button } from './components/ui/Button';
 
 // Layouts
@@ -142,6 +143,7 @@ export function App() {
     <>
       <PwaLifecycleManager />
       <ToastContainer />
+      <MonCabinetChatWidget />
       <Routes>
         {/* Public & Onboarding */}
         <Route element={<PublicLayout />}>

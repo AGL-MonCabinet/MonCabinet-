@@ -41,7 +41,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                 && (path.equals("/api/auth/login")
                 || path.contains("/sms-code")
                 || path.equals("/api/public/contact")
-                || path.startsWith("/api/public/newsletter"))) {
+                || path.startsWith("/api/public/newsletter")
+                || path.startsWith("/api/chat/"))) {
             String key = extractClientKey(request) + ":" + path;
             long now = Instant.now().toEpochMilli();
             Deque<Long> timestamps = requestWindows.computeIfAbsent(key, k -> new ConcurrentLinkedDeque<>());
